@@ -1,0 +1,20 @@
+# Session files never belong in this repository
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.psd
+*.psb
+*.xmp
+*.cube
+*.raf
+*.cr2
+*.cr3
+*.nef
+*.arw
+*.orf
+*.rw2
+*.dng
+settings.json
+brief.md

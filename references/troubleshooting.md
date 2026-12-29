@@ -1,0 +1,20 @@
+# Troubleshooting
+
+| Problem | Do this |
+|---|---|
+| "running scripts is disabled" | `Set-ExecutionPolicy -Scope Process Bypass -Force` in the same shell. It changes only this window |
+| Add-Type or syntax errors | You are in `pwsh`. Use `powershell.exe` (5.1) |
+| Cannot connect to Photoshop, `0x80080005` | Photoshop is starting, shows a dialog, or another version is open. Look at its window. Ask the user to close a dialog or their other version, never close it yourself |
+| Photoshop runs as administrator | The agent and Photoshop must run with the same rights |
+| "already open in Photoshop" | The user has this file open. Ask them to close it |
+| New camera's RAW does not open | Camera Raw is too old for it. Ask the user to update it, or to convert to DNG |
+| Masks or crop in the wrong place | The file does not store its orientation, or positions were measured on a cropped picture. Measure on neutral, uncropped renders |
+| "The crop cuts a protected area" | Widen the crop or correct `keep`. Do not delete `keep` to get past it |
+| Colors differ when the user opens the RAW copy | The LUT is only in the JPEG. Load the `.cube` as Color Lookup |
+| A photo cannot be replaced in delivery | It is open in a viewer. Close it and run `publish.ps1` again |
+| "Select Subject" is slow or poor | In Photoshop: Preferences > Image Processing > Select Subject. The cloud setting sends the picture to Adobe, so that is the user's choice |
+| No sky found | Photoshop sees none. Use a `linear` mask |
+| Interrupted batch | Run the same `render.ps1` command with `-Resume` |
+| Disk fills up | `<work>` holds a copy of each RAW per render folder. Delete the work folders you created after delivery |
+
+To check the installation: `tests\run-tests.ps1`, and with Photoshop `tests\run-tests.ps1 -WithPhotoshop`.
