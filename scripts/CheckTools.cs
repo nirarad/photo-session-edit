@@ -33,6 +33,29 @@ public static class CheckTools {
   }
   static double Tone(int[] tones, int n, double share) { long c = 0; for (int i = 0; i < 256; i++) { c += tones[i]; if (c >= share * n) return i; } return 255; }
 
+  // Looks for changes place by place, outside the black part of the mask. An average over the whole picture hides a small spot or a slightly brighter wall.
+  // Returns the number of changed squares, then the strongest one: average change 0-255, percent of pixels over "limit", and its box in pixels.
+  public static double[] Places(string before, string after, string mask, int limit) {
+    const int size = 32; int w, h, w2, h2, w3, h3; var a = Pixels(before, 0, out w, out h); var b = Pixels(after, 0, out w2, out h2); var m = Pixels(mask, 0, out w3, out h3);
+    if (w != w2 || h != h2 || w != w3 || h != h3) throw new Exception("The pictures differ in size.");
+    int found = 0; double worst = 0; var best = new double[7]; var key = new object();
+    Parallel.For(0, (h + size - 1) / size, ty => {
+      for (int x0 = 0; x0 < w; x0 += size) {
+        int y0 = ty * size, x1 = Math.Min(w, x0 + size), y1 = Math.Min(h, y0 + size), n = 0, over = 0; var sum = new double[3];
+        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
+          int i = (y * w + x) * 3; if (m[i] < 250) continue; n++; int top = 0;
+          for (int c = 0; c < 3; c++) { int d = b[i + c] - a[i + c]; sum[c] += d; top = Math.Max(top, Math.Abs(d)); }
+          if (top > limit) over++;
+        }
+        if (n < 64) continue;
+        // Saving a JPEG again moves single pixels up and down, but not the average of a square.
+        double mean = Math.Max(Math.Abs(sum[0]), Math.Max(Math.Abs(sum[1]), Math.Abs(sum[2]))) / n, share = 100.0 * over / n, rank = Math.Max(mean / 0.75, share / 5);
+        if (rank > 1) lock (key) { found++; if (rank > worst) { worst = rank; best = new double[] { 0, mean, share, x0, y0, x1, y1 }; } }
+      }
+    });
+    best[0] = found; return best;
+  }
+
   // Difference inside the white (inside = true) or black part of a mask: average, largest, percent of pixels over "limit".
   public static double[] Difference(string before, string after, string mask, bool inside, int limit) {
     int w, h, w2, h2, w3 = 0, h3 = 0; var a = Pixels(before, 0, out w, out h); var b = Pixels(after, 0, out w2, out h2); if (w != w2 || h != h2) throw new Exception("The two pictures differ in size: " + w + "x" + h + " and " + w2 + "x" + h2);

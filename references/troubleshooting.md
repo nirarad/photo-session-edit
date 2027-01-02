@@ -17,6 +17,7 @@
 | "No settings in ..." | The settings file is empty or has neither `base` nor `photos`. The script that wrote it probably failed. Write it again before you render |
 | Interrupted batch | Run the same `render.ps1` command with `-Resume` |
 | "No PSD that matches the finished photo" | The photo was rendered again without `-Psd`. Render it with `-Psd` once more |
+| "masks are missing" when publishing | The folder holds a test render made with `-NoMasks` or `-SkipMask`. Publish from the folder with the full render |
 | PSD cannot be saved | It is open in Photoshop, the disk is full, or it would be over 2 GB. Ask the user to close it, or render only the photos that need one |
 | Disk fills up | `<work>` holds a copy of each RAW per render folder. Delete the work folders you created after delivery |
 

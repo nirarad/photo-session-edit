@@ -18,7 +18,7 @@ Every visible person gets their own color and brightness decision. Keep joint su
 4. **Faces, in masks.** Lift a dark face inside a soft mask, within the limits under "Brightness without halos". If the background was already brightened for the face, take that back.
 5. **Skin color, in the mask.** If correcting skin tints the walls, the correction belongs in the mask.
 
-6. **Measure the change**, not only the result: `measure-skin.ps1 -Before` with neutral renders and uncropped edits. It shows how far light, color strength and hue moved. A big move on a face that looked fine in the original is a fault.
+6. **Measure the change**, not only the result: `measure-skin.ps1 -Before` with neutral renders and edits rendered without crop and level. Different frames are refused if `render.ps1` made the edit. It shows how far light, color strength and hue moved. A big move on a face that looked fine in the original is a fault.
 
 A skin measurement says where to look. It is not a target to reach.
 
@@ -48,6 +48,6 @@ The goal is skin that looks naturally lit **in this scene**, in the direction of
 
 ## Final look at people
 
-Zoom to 100% on each face (`zoom.ps1 -Actual`), then ask: no patches, no violet edge, no dark patch on nose, mouth or chin, teeth and the white of the eyes as neutral as in the original, eyes alive but not glowing, the same person looks the same across the set.
+Zoom to 100% on each face (`zoom.ps1 -Actual`), then ask: no patches, no violet edge, no dark patch on nose, mouth or chin, teeth and the white of the eyes free of a color cast, eyes alive but not glowing, the same person looks the same across the set.
 
-A warm skin mask covers teeth and eyes too. If they turned yellow, measure them with `measure-skin.ps1 -Before` and a small box. If `ChromaChange` is clearly above zero, lower the mask's `amount`, or end the ellipse above the mouth or below the eyes.
+Teeth and eyes go wrong in two ways. **The cast was already there:** correcting only the skin leaves it in teeth and eyes, so they look dirty beside good skin. Correct the white balance of the whole photo first, and include them in the mask's color correction if that is not enough. Natural teeth are slightly warm, never pure white. **The mask added it:** a warm skin mask covers teeth and eyes too. If they turned yellow, measure them with `measure-skin.ps1 -Before` and a small box. If `ChromaChange` is clearly above zero, lower the mask's `amount`, or end the ellipse above the mouth or below the eyes.

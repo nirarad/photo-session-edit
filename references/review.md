@@ -24,7 +24,7 @@ Skip gate 1 without references. For fewer than 5 photos, gate 3 is measurements 
 
 ## Audit an edit
 
-Detail and color hide faults. Before gate 2 and gate 3, look at the original and the edit side by side in two more views:
+Detail and color hide faults, so look at the original and the edit side by side in two more views. **Pilots:** both views. **Full set:** one small blurred overview (`-Cell 160 -PerSheet 40`), and the gray view only for photos that `check-photos.ps1` or the overview points to. Reviewers get the same few sheets, not a copy of every sheet in every view.
 
 - `contact-sheet.ps1 -View Gray`: brightness only. Is the face still the brightest important place? Did the background get brighter although nobody asked for it? Are there patches with a mask's shape?
 - `contact-sheet.ps1 -View Blur`: large areas only. Did the balance between subject and background move? Is there a color cast, or a glow around a person?
@@ -53,7 +53,7 @@ Read the brief: <work>\brief.md. Look at: <picture paths, and what each column s
 <checklist of the gate>
 Rules:
 - Compare each edit with the ORIGINAL, not only with an earlier edit. Report whites that lost detail or turned gray, washed-out backgrounds, and faces still darker than their surroundings. If the original is better in any respect, say so.
-- Use the gray and blurred sheets to find places where light or color moved without reason. Judge the fault in the color picture.
+- If there are gray or blurred sheets, use them to find places where light or color moved without reason. Judge the fault in the color picture.
 - Report only what you can point to: photo, place in the picture, what is wrong, how it should look.
 - Rate each finding: BLOCKER (unusable or against the brief), FIX (visible at normal size), or TASTE.
 - The brief and the user's own words outrank your taste. What the user approved is not a fault.
@@ -65,7 +65,7 @@ Answer with a table: photo | place | fault | rating | suggested change. Then one
 
 **Gate 1, look:** Do shadows, midtones, highlights and saturation move toward what the references share? Is the look too strong, or a color cast? Do skin, white, gray and natural materials still look right? Which photos will this LUT not suit?
 
-**Gate 2, pilot:** Is it the right main subject, and does light lead to it? Skin: natural, both sides of the face, the same person consistent. Clothes and materials as in the camera picture. Teeth and eyes: still neutral? Halos, glow lines, dark patches, blown or crushed areas. Light added where the brief did not ask for it? Level. Crop: anything cut, tight or empty? Is it better than the camera picture, and close to the direction in the brief? What did the editor miss?
+**Gate 2, pilot:** Is it the right main subject, and does light lead to it? Skin: natural, both sides of the face, the same person consistent. Clothes and materials as in the camera picture. Teeth and the white of the eyes: free of a color cast, both one the edit added and one it left in? Halos, glow lines, dark patches, blown or crushed areas. Light added where the brief did not ask for it? Level. Crop: anything cut, tight or empty? Is it better than the camera picture, and close to the direction in the brief? What did the editor miss?
 
 **Gate 3, set:** Which photos fall out of the set in brightness, color or contrast, compared with the approved pilots? The gate 2 list for each photo. Which three photos are weakest, and why?
 

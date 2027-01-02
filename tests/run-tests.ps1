@@ -63,9 +63,21 @@ try {
   New-Item -ItemType Directory "$t\spot" | Out-Null; $im = [Drawing.Image]::FromFile("$t\src\A one.jpg"); $z = New-Object Drawing.Bitmap $im; $im.Dispose(); $z.Save("$t\spot\a.png"); $g = [Drawing.Graphics]::FromImage($z); $g.FillRectangle([Drawing.Brushes]::Red, 120, 80, 240, 160); $g.Dispose(); $z.Save("$t\spot\b.png"); $z.Dispose()
   $u = & "$s\check-untouched.ps1" -Before "$t\spot\a.png" -After "$t\spot\b.png" -Allow '0.1,0.1,0.3,0.3'; Test-That 'a change inside the allowed box is fine' ($u -like 'UNCHANGED*') $u
   $u = & "$s\check-untouched.ps1" -Before "$t\spot\a.png" -After "$t\spot\b.png" -Allow '0.1,0.1,0.2,0.3'; Test-That 'a change that leaves the box is found' ($u -like 'CHANGED*') $u
+  # Faults that an average over the whole picture hides: one small spot, and a wall that got a little brighter.
+  $spot = { param($name, $level, $x, $y, $w, $h) $z = New-Object Drawing.Bitmap 3000, 2000; $g = [Drawing.Graphics]::FromImage($z); $g.Clear([Drawing.Color]::FromArgb(120, 120, 120)); $q = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb($level, $level, $level)); $g.FillRectangle($q, $x, $y, $w, $h); $q.Dispose(); $g.Dispose(); $z.Save("$t\spot\$name.png"); $z.Dispose() }
+  & $spot plain 120 0 0 9 9; & $spot dot 255 2500 1500 40 40; & $spot wall 124 2000 0 1000 2000
+  foreach ($q in 'dot', 'wall') { $u = "$(& "$s\check-untouched.ps1" -Before "$t\spot\plain.png" -After "$t\spot\$q.png" -Allow '0.1,0.1,0.3,0.3')"; Test-That "a small change outside the box is found: $q" ($u -match '^CHANGED.*Strongest at 0\.[6-9]') $u }
+  Import-Tool JpegTools; $im = [Drawing.Image]::FromFile("$t\src\A one.jpg"); $im.Save("$t\spot\again.png", [Drawing.Imaging.ImageFormat]::Png); $im.Dispose(); [void][JpegTools]::Save("$t\spot\again.png", "$t\src\A one.jpg", "$t\spot\again.jpg")
+  $u = "$(& "$s\check-untouched.ps1" -Before "$t\src\A one.jpg" -After "$t\spot\again.jpg" -Allow '0.1,0.1,0.3,0.3')"; Test-That 'saving a JPEG again is not a change' ($u -like 'UNCHANGED*') $u
   $k = & "$s\measure-skin.ps1" -Folder "$t\src" -Before "$t\src" -Regions 'A one:Person:0.37,0.25,0.43,0.38'; Test-That 'skin of the same picture did not change' ($k.LightChange -eq 0 -and $k.ChromaChange -eq 0 -and $k.HueChange -eq 0) "$k"
   $k = & "$s\measure-skin.ps1" -Folder "$t\lutprev" -Before "$t\src" -Regions 'A one:Person:0.37,0.25,0.43,0.38'; Test-That 'a change of skin is measured' ([Math]::Abs($k.LightChange) + [Math]::Abs($k.ChromaChange) + [Math]::Abs($k.HueChange) -gt 0) "$k"
   New-Item -ItemType Directory "$t\square" | Out-Null; New-Scene "$t\square\A one.jpg" 800 800 0 (60, 90, 200); Test-Throw 'skin in different crops is not compared' { & "$s\measure-skin.ps1" -Folder "$t\square" -Before "$t\src" -Regions 'A one:Person:0.37,0.25,0.43,0.38' }
+  # A crop with the same proportions has the same shape, so only the record of the render can tell.
+  New-Item -ItemType Directory "$t\fr0\raw", "$t\fr1\raw" -Force | Out-Null; Copy-Item "$t\src\A one.jpg" "$t\fr0"; Copy-Item "$t\src\A one.jpg" "$t\fr1"; $head = 'A one:Person:0.37,0.25,0.43,0.38'; $rec = { param($dir, $own) [IO.File]::WriteAllText("$t\$dir\raw\A one.done", "MaxSize=0`n{}`n$own") }
+  & $rec fr0 ''; & $rec fr1 '{"crop":[0,0,0.8,0.8]}'; Test-Throw 'skin in a crop with the same proportions is not compared' { & "$s\measure-skin.ps1" -Folder "$t\fr1" -Before "$t\fr0" -Regions $head }
+  & $rec fr1 '{"level":2}'; Test-Throw 'nor after levelling' { & "$s\measure-skin.ps1" -Folder "$t\fr1" -Before "$t\src" -Regions $head }
+  & $rec fr0 '{"level":2,"crop":[0,0,0.8,0.8]}'; & $rec fr1 '{"crop":[0.0,0.0,0.8,0.8],"level":2.0,"Exposure2012":1}'; $k = & "$s\measure-skin.ps1" -Folder "$t\fr1" -Before "$t\fr0" -Regions $head -WarningVariable w; Test-That 'the same crop and level are compared' ($k.LightChange -eq 0 -and -not $w) "$k $w"
+  $k = & "$s\measure-skin.ps1" -Folder "$t\src" -Before "$t\src" -Regions $head -WarningVariable w -WarningAction SilentlyContinue; Test-That 'an unknown crop gives a warning' ("$w" -match 'no record')
   $c = & "$s\check-photos.ps1" -Edits "$t\lutprev" -Before "$t\src" -All; Test-That 'photo statistics' ("$c" -match '2 photos measured')
 
   # Brightness against the original, in both directions, for single photos and for a whole set.
@@ -126,6 +138,12 @@ try {
   [void](& "$s\publish.ps1" -From "$t\lay" -To "$t\lay2" -Psd); Test-That 'a PSD is delivered on request' ((Test-Path "$t\lay2\B.psd") -and (Test-Path "$t\lay2\B.jpg"))
   New-Item -ItemType Directory "$t\lay3" | Out-Null; [IO.File]::WriteAllText("$t\lay3\B.psd", 'mine'); Test-Throw "the user's own PSD is never replaced" { & "$s\publish.ps1" -From "$t\lay" -To "$t\lay3" -Psd }; Test-That 'and stays as it was' ([IO.File]::ReadAllText("$t\lay3\B.psd") -eq 'mine')
   [IO.File]::WriteAllText("$t\lay\raw\B.done", "MaxSize=0`n"); Test-Throw 'a PSD from an earlier render is refused' { & "$s\publish.ps1" -From "$t\lay" -To "$t\lay4" -Psd }
+  New-Item -ItemType Directory "$t\fix\raw" | Out-Null; Copy-Item "$t\lutprev\B.jpg" "$t\fix"; [IO.File]::WriteAllText("$t\fix\raw\B.done", "MaxSize=0`n")
+  [void](& "$s\publish.ps1" -From "$t\lay" -To "$t\lay2"); Test-That 'a PSD stays when its photo did not change' (Test-Path "$t\lay2\B.psd")
+  $o = "$(& "$s\publish.ps1" -From "$t\fix" -To "$t\lay2")"; $q = @(Get-ChildItem "$t\lay2\previous" -Recurse -File -Filter *.psd)
+  Test-That 'a PSD that no longer matches moves to previous' (-not (Test-Path "$t\lay2\B.psd") -and $q.Count -eq 1 -and [IO.File]::ReadAllText($q[0].FullName) -eq 'layers' -and $o -match 'B\.psd') $o
+  [void](& "$s\publish.ps1" -From "$t\src" -To "$t\lay5" -Only B); [IO.File]::WriteAllText("$t\lay5\B.psd", 'mine'); [void](& "$s\publish.ps1" -From "$t\fix" -To "$t\lay5"); Test-That "but never the user's own PSD" ([IO.File]::ReadAllText("$t\lay5\B.psd") -eq 'mine')
+  foreach ($q in 'NoMasks=True Lut=none', 'NoMasks=False Lut=none File=1 SkipMask=Face') { [IO.File]::WriteAllText("$t\fix\raw\B.done", "MaxSize=0 Quality=12 $q`n"); Test-Throw "a test render is not delivered: $q" { & "$s\publish.ps1" -From "$t\fix" -To "$t\lay6" } }
   Test-Throw 'generative fill needs the explicit switch' { & "$s\generative-fill.ps1" -Image "$t\src\B.jpg" -Out "$t\g.jpg" -Extend '0,0,.1,0' -UserAskedForThis:$false }
 
   if ($WithPhotoshop) {
@@ -140,6 +158,9 @@ try {
     [IO.File]::WriteAllText("$t\half.json", $cfg.Replace('"name":"head",', '"name":"head","amount":0.5,')); [void](& "$s\render.ps1" -Source "$t\src" -Settings "$t\half.json" -Out "$t\half" -Only 'A one' -Photoshop $Photoshop)
     $x = (& $lit half 'A one' $head), (& $lit p 'A one' $head), (& $lit r 'A one' $head); Test-That 'half the amount lights the head less' ($x[0] -gt $x[1] + 0.01 -and $x[0] -lt $x[2] - 0.01) "$x"
     [void](& "$s\render.ps1" -Source "$t\src" -Settings "$t\s.json" -Out "$t\skip" -Only 'A one' -SkipMask head -Photoshop $Photoshop); Test-That 'a skipped mask does nothing' ([Math]::Abs((& $lit skip 'A one' $head) - $x[1]) -lt 0.01)
+    # Real renders: the mask on the head changes only its own place.
+    $u = "$(& "$s\check-untouched.ps1" -Before "$t\skip\A one.jpg" -After "$t\r\A one.jpg" -Allow '0.28,0.09,0.52,0.55')"; Test-That 'a local change stays inside its box' ($u -like 'UNCHANGED*') $u
+    $u = "$(& "$s\check-untouched.ps1" -Before "$t\skip\A one.jpg" -After "$t\r\A one.jpg" -Allow '0.39,0.3,0.41,0.34')"; Test-That 'and is found when the box is too small' ($u -like 'CHANGED*') $u
     Test-That 'no PSD by default' (-not (Get-ChildItem "$t\r", "$t\q" -Filter *.psd))
     [IO.File]::WriteAllText("$t\layers.json", $cfg.Replace('"base":{}', '"base":{"lutStrength":0.5}')); [void](& "$s\render.ps1" -Source "$t\src" -Settings "$t\layers.json" -Out "$t\layers" -Lut "$t\look.cube" -Only 'A one' -MaxSize 600 -Psd -Photoshop $Photoshop)
     $o = Invoke-Photoshop (Connect-Photoshop $Photoshop) "var d = openNew($(ConvertTo-JsPath "$t\layers\A one.psd")); try { var a = []; for (var i = 0; i < d.layers.length; i++) a.push(d.layers[i].name + '=' + Math.round(d.layers[i].opacity) + '=' + d.layers[i].visible); result = a.join('|'); d.flatten(); saveJpeg(d, $(ConvertTo-JsPath "$t\flat.jpg"), 12); } finally { d.close(SaveOptions.DONOTSAVECHANGES); }"

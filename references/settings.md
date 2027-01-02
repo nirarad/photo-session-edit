@@ -35,7 +35,7 @@
 | Field | Meaning |
 |---|---|
 | `amount` | Strength of the whole mask, 0 to 1 (default 1). Multiplies every slider in it. Lower this first when a mask looks artificial, before you change single sliders |
-| `cx`, `cy`, `rx`, `ry`, `feather` | Soft ellipse: center, radius, softness 0 to 100 (default 70) |
+| `cx`, `cy`, `rx`, `ry`, `feather` | Soft ellipse: center, radius, softness 0 to 100 (default 70). The soft edge goes past the ellipse: a weak effect reaches about 1.4 times the radius |
 | `type: "linear"`, `from`, `to` | Full effect at and beyond `from`, none at and beyond `to` |
 | `lumMin`, `lumMax`, `lumFeather` | Limits either shape to tones between these values, 0 to 1 |
 | Slider names | `Exposure2012`, `Contrast2012`, `Highlights2012`, `Shadows2012`, `Whites2012`, `Blacks2012`, `Clarity2012`, `Dehaze`, `Texture`, `Saturation`, `Temperature`, `Tint`, in slider units (exposure in stops, the others -100 to 100) |
