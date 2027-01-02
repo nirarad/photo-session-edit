@@ -116,8 +116,16 @@ public static class LutTools {
   }
 
   // Median skin color in a box (fractions of the image as saved): lightness, chroma, hue in OKLCh. Ignores the darkest half and clipped pixels.
+  // The last two pictures stay in memory, because many faces are measured in the same edit and its original.
+  class Loaded { public string Key; public byte[] Data; public int W, H; }
+  static Loaded[] recent = new Loaded[2];
+  static Loaded Recent(string file) {
+    string key = file + "|" + File.GetLastWriteTimeUtc(file).Ticks; foreach (var r in recent) if (r != null && r.Key == key) return r;
+    var n = new Loaded { Key = key }; recent[1] = recent[0]; n.Data = Pixels(file, 3000, out n.W, out n.H); recent[0] = n; return n;
+  }
+
   public static double[] Skin(string file, double[] box) {
-    int w, h; var p = Pixels(file, 3000, out w, out h); var all = new List<double[]>();
+    var q = Recent(file); int w = q.W, h = q.H; var p = q.Data; var all = new List<double[]>();
     for (int y = (int)(box[1] * h); y < Math.Min(h, box[3] * h); y++) for (int x = (int)(box[0] * w); x < Math.Min(w, box[2] * w); x++) {
       int i = (y * w + x) * 3; if (p[i] > 250 && p[i + 1] > 250 && p[i + 2] > 250) continue; all.Add(RgbToLab(p[i + 2] / 255.0, p[i + 1] / 255.0, p[i] / 255.0));
     }

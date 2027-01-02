@@ -18,7 +18,7 @@ Every visible person gets their own color and brightness decision. Keep joint su
 4. **Faces, in masks.** Lift a dark face inside a soft mask, within the limits under "Brightness without halos". If the background was already brightened for the face, take that back.
 5. **Skin color, in the mask.** If correcting skin tints the walls, the correction belongs in the mask.
 
-6. **Measure the change**, not only the result: `measure-skin.ps1 -Before` with neutral renders and edits rendered without crop and level. Different frames are refused if `render.ps1` made the edit. It shows how far light, color strength and hue moved. A big move on a face that looked fine in the original is a fault.
+6. **Measure the change**, not only the result: `measure-skin.ps1 -Before` with neutral renders and edits rendered without crop and level. Different frames are refused if `render.ps1` made the edit. It shows how far light, color strength and hue moved. A big move on a face that looked fine in the original is a fault. For many faces use `find-faces.ps1` on the edits, look at its sheet for wrong or missing faces, then `measure-skin.ps1 -Faces`.
 
 A skin measurement says where to look. It is not a target to reach.
 

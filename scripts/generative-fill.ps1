@@ -26,6 +26,7 @@ d.selection.selectAll(); d.selection.select([[$x0,$y0],[$x1,$y0],[$x1,$y1],[$x0,
   $pts = for ($i = 0; $i -lt $p.Count; $i += 2) { "[$([int]($p[$i] * $w)),$([int]($p[$i + 1] * $h))]" }; $select = "d.selection.select([$($pts -join ',')]);"
 }
 $app = Connect-Photoshop $Photoshop
+try {
 Invoke-Photoshop $app @"
 var d = openNew($(ConvertTo-JsPath $Image));
 try {
@@ -42,4 +43,5 @@ try {
   saveJpeg(d, $(ConvertTo-JsPath $Out), 12); result = 'OK ' + d.width.as('px') + 'x' + d.height.as('px');
 } finally { d.close(SaveOptions.DONOTSAVECHANGES); }
 "@
+} finally { Unlock-Photoshop }
 $Out

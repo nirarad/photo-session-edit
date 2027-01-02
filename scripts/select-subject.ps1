@@ -14,6 +14,7 @@ $Out = New-Folder $Out; $view = New-Folder (Join-Path $Out 'overlay')
 $app = Connect-Photoshop $Photoshop
 $action = if ($What -eq 'Sky') { 'selectSky' } else { 'autoCutout' }
 $done = @()
+try {
 foreach ($f in $files) {
   $png = Join-Path $Out ($f.BaseName + '.png')
   try {
@@ -33,4 +34,5 @@ try {
     "$($f.BaseName): $(([MaskTools]::Describe($png)) -join "`n    ")"
   } catch { "$($f.BaseName): no $($What.ToLower()) found. $($_.Exception.Message)" }
 }
+} finally { Unlock-Photoshop }
 if ($done) { & "$PSScriptRoot\contact-sheet.ps1" -Folders $view -OutFile (Join-Path $Out 'overlay-sheet.jpg') -Only $done }

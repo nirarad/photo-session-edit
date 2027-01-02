@@ -111,6 +111,14 @@ function Save-Jpeg($Bitmap, [string]$Path, [int]$Quality = 88) {
   $Bitmap.Save($Path, $codec, $p)
 }
 
+# Names Camera Raw knows, for the whole photo and inside a mask.
+$script:SettingColors = '(Red|Orange|Yellow|Green|Aqua|Blue|Purple|Magenta)'
+$script:GlobalNames = 'Exposure2012 Contrast2012 Highlights2012 Shadows2012 Whites2012 Blacks2012 Clarity2012 Texture Dehaze Vibrance Saturation WhiteBalance Temperature Tint IncrementalTemperature IncrementalTint Sharpness SharpenRadius SharpenDetail SharpenEdgeMasking LuminanceSmoothing LuminanceNoiseReductionDetail LuminanceNoiseReductionContrast ColorNoiseReduction ColorNoiseReductionDetail ColorNoiseReductionSmoothness ToneCurveName2012 ToneCurvePV2012 ToneCurvePV2012Red ToneCurvePV2012Green ToneCurvePV2012Blue ParametricShadows ParametricDarks ParametricLights ParametricHighlights ParametricShadowSplit ParametricMidtoneSplit ParametricHighlightSplit SplitToningShadowHue SplitToningShadowSaturation SplitToningHighlightHue SplitToningHighlightSaturation SplitToningBalance ColorGradeMidtoneHue ColorGradeMidtoneSat ColorGradeShadowLum ColorGradeMidtoneLum ColorGradeHighlightLum ColorGradeBlending ColorGradeGlobalHue ColorGradeGlobalSat ColorGradeGlobalLum LensProfileEnable LensProfileSetup AutoLateralCA LensManualDistortionAmount VignetteAmount VignetteMidpoint DefringePurpleAmount DefringePurpleHueLo DefringePurpleHueHi DefringeGreenAmount DefringeGreenHueLo DefringeGreenHueHi PerspectiveUpright PerspectiveVertical PerspectiveHorizontal PerspectiveRotate PerspectiveAspect PerspectiveScale PerspectiveX PerspectiveY PostCropVignetteAmount PostCropVignetteMidpoint PostCropVignetteFeather PostCropVignetteRoundness PostCropVignetteStyle PostCropVignetteHighlightContrast GrainAmount GrainSize GrainFrequency CameraProfile ConvertToGrayscale ShadowTint RedHue RedSaturation GreenHue GreenSaturation BlueHue BlueSaturation ProcessVersion Version'.Split(' ')
+$script:LocalNames = 'Exposure2012 Contrast2012 Highlights2012 Shadows2012 Whites2012 Blacks2012 Clarity2012 Dehaze Texture Saturation Temperature Tint Sharpness LuminanceNoise Moire Defringe'.Split(' ')
+function Test-SettingName([string]$Name, [string[]]$Names) {
+  $Names -ccontains $Name -or ($Names -ccontains 'Vibrance' -and $Name -cmatch "^(Hue|Saturation|Luminance)Adjustment$SettingColors`$|^GrayMixer$SettingColors`$")
+}
+
 function Read-Json([string]$Path) { Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json }
 function Get-Value($Object, [string]$Name, $Default) { if ($null -ne $Object -and $null -ne $Object.$Name) { $Object.$Name } else { $Default } }
 function New-Parent([string]$Path) { $d = Split-Path $Path -Parent; if ($d) { New-Item -ItemType Directory -Force $d | Out-Null } }

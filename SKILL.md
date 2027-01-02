@@ -31,17 +31,21 @@ Run in **Windows PowerShell 5.1** (`powershell.exe`, not `pwsh`). In each new sh
 |---|---|
 | `check-setup.ps1 [-Photos] [-References]` | Photoshop versions, photo count, time estimate |
 | `extract-previews.ps1 -Source -Out` | The camera's own pictures in seconds, without Photoshop |
-| `render.ps1 -Source -Settings -Out [-Only A,B] [-Lut] [-Neutral] [-MaxSize 2000] [-NoMasks] [-SkipMask Face,Sky] [-Resume] [-Photoshop 2025]` | Renders photos. 5 to 10 seconds each at full size. `-Psd` only on request, see Extras |
+| `render.ps1 -Source -Settings -Out [-Only A,B] [-Lut] [-Neutral] [-MaxSize 2000] [-NoMasks] [-SkipMask Face,Sky] [-Resume] [-Photoshop 2025]` | Renders photos. About 2 to 10 seconds each at full size. `-Psd` only on request, see Extras |
 | `extract-lut.ps1 -SourceRenders -References -OutCube [-Only] [-Exclude] [-ColorStrength] [-ToneStrength] [-PreviewDir] [-Skin]` | Builds and checks the LUT |
 | `select-subject.ps1 -Images -Out [-What Sky] [-Only]` | Photoshop subject or sky mask, with boxes |
-| `measure-level.ps1 -Folder`, `measure-skin.ps1 -Folder -Regions [-Before]` | Tilt, and skin color per person, with the change against the original |
+| `edit-settings.ps1 -Settings -Changes <csv> -Out [-Source]` | Applies a table of changes (photo, mask, setting, add or set, value) without rewriting the JSON by hand |
+| `find-faces.ps1 -Folder -OutFile faces.csv [-Only]` | Finds faces with Windows itself: table and numbered sheet |
+| `measure-level.ps1 -Folder`, `measure-skin.ps1 -Folder -Regions [-Before]` or `-Faces faces.csv [-OutFile]` | Tilt, and skin color per person, with the change against the original |
 | `check-photos.ps1 -Edits -Before <originals> [-OutFile check.csv]` | Measures the whole set against the originals and names photos to look at |
 | `contact-sheet.ps1 -Folders A,B -OutFile [-View Gray\|Blur]`, `zoom.ps1 -Folders -Regions -OutFile [-Actual]`, `halo-map.ps1 -Plain -Masked -Regions -OutFile` | Review pictures |
 | `check-untouched.ps1 -Before -After [-Allow <boxes>] [-Mask] [-OutsideMask]` | Proves that nothing changed outside the boxes you allow, or inside a mask |
 | `publish.ps1 -From -To [-Only] [-Settings] [-Lut] [-Psd]` | Safe delivery |
 | `edit-mask.ps1`, `apply-effects.ps1`, `generative-fill.ps1` | Only for requested extras |
 
-Photoshop: the newest installed version is used. If another version is already open, that one is used, because two cannot run together. Never close the user's Photoshop. Run one render at a time.
+Photoshop: the newest installed version is used. If another version is already open, that one is used, because two cannot run together. Never close the user's Photoshop. Run one render at a time. The scripts of several sessions wait for each other, so a render that says it is waiting is not stuck. After each render read its first line: it says how many photos have their own settings.
+
+To use fewer tokens without lowering quality, follow [references/efficiency.md](references/efficiency.md).
 
 ## The flow
 
@@ -82,7 +86,7 @@ Show the camera picture, the edit and the closest reference side by side: `conta
 
 ### 6. Edit the set
 
-1. Plan per photo from the contact sheets: subject, exposure, skin, level, crop. Group photos with the same light and give each group the same base. Fix one group member first, then copy the values.
+1. Plan per photo from the contact sheets: subject, exposure, skin, level, crop. Group photos with the same light and give each group the same base. Fix one group member first, then copy the values. **Photos of one scene** (same people, clothes and light) are one group: compare the same things across it, one face, one white and one black garment, and correct the exposure of single shots on top of the shared base. Before delivery put each scene on a sheet of its own (`contact-sheet.ps1 -Only <names>`). Photos that are each fine alone can still clash on one album page.
 2. Render all neutral (`-MaxSize 2000`) if not done, for masks, level and boxes. Then render the set in the background. After an interruption, use `-Resume`.
 3. `check-photos.ps1 -Edits <work>\full -Before <work>\camera -OutFile <work>\check.csv`. For JPEG sources, `-Before` can be the photos folder itself. If it says `WHOLE SET`, the recipe is wrong and not single photos: fix the shared settings first. Then make contact sheets of the whole set with the original beside each edit, **including the approved pilots**, so consistency is visible. Then one small overview with `-View Blur -Cell 160 -PerSheet 40`: a photo that falls out of the set shows there first, and small cells are enough for blurred pictures.
 4. Look at every photo once, and at 100% (`zoom.ps1 -Actual`) on faces, on flagged photos and on every masked area.
@@ -100,6 +104,7 @@ Run the check from step 6.3 on the final files if anything changed since. `publi
   3. Take 4 to 6 new pilots: the bad ones, plus the hardest light in the set. Edit only those, run `check-photos.ps1` and one independent review, and show them beside the originals.
   4. Render the full set only after a yes. After a second rejection, show two clearly different versions of the same pilots.
 - **The user names a few faulty photos as examples**: find the cause, then look for it in the whole set.
+- **The user edited the photos and wants them checked or improved**: review before you edit. Compare their edit with the original, list the faults, and separate real faults from taste. Work on a copy of their edit, so their look stays, and go back to the original only where their edit lost detail. Deliver only the corrected photos, to a new folder, and never touch their files. Tell them which photos you left alone.
 - **Change only the named photos and the named thing.** If it is one place in the photo, and crop and level stay the same, prove it: `check-untouched.ps1 -Before <last version> -After <new version> -Allow 'left,top,right,bottom'`, with a box around the place and the soft edge of its mask (an ellipse reaches about 1.4 times its `rx` and `ry`), as fractions of the finished picture. Both files must have the same size and come from `render.ps1`. `CHANGED` means the fix reached further than the user asked, and the strongest place is named: make the fix smaller before you show it. Then check whether other photos have the same problem. Fix those the same way if it is clearly the same fault, and say which. Ask if it is a matter of taste.
 - **"The earlier one was better"**: bring back that exact version first, then make a smaller change from there.
 - **Too weak, then too strong**: go to the middle. Never answer a "bit" with a big step.

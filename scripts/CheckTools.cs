@@ -20,6 +20,11 @@ public static class CheckTools {
     }
   }
 
+  // Brightness only, one byte per pixel, for the face detector.
+  public static byte[] Gray(string file, int max, out int w, out int h) {
+    var p = Pixels(file, max, out w, out h); var g = new byte[w * h]; for (int i = 0; i < g.Length; i++) g[i] = (byte)((p[i * 3] * 29 + p[i * 3 + 1] * 150 + p[i * 3 + 2] * 77) >> 8); return g;
+  }
+
   // mean lightness 0-100, contrast (spread of lightness), mean color strength, percent blown, percent crushed, warm minus cool,
   // then for comparing with the original: middle tone 0-255, bright tone 0-255 (97% of the picture is darker), percent near white
   public static double[] Stats(string file) {

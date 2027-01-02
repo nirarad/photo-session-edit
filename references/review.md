@@ -67,7 +67,7 @@ Answer with a table: photo | place | fault | rating | suggested change. Then one
 
 **Gate 2, pilot:** Is it the right main subject, and does light lead to it? Skin: natural, both sides of the face, the same person consistent. Clothes and materials as in the camera picture. Teeth and the white of the eyes: free of a color cast, both one the edit added and one it left in? Halos, glow lines, dark patches, blown or crushed areas. Light added where the brief did not ask for it? Level. Crop: anything cut, tight or empty? Is it better than the camera picture, and close to the direction in the brief? What did the editor miss?
 
-**Gate 3, set:** Which photos fall out of the set in brightness, color or contrast, compared with the approved pilots? The gate 2 list for each photo. Which three photos are weakest, and why?
+**Gate 3, set:** Which photos fall out of the set in brightness, color or contrast, compared with the approved pilots? Within each scene, do the same people and clothes have the same white balance and contrast? The gate 2 list for each photo. Which three photos are weakest, and why?
 
 **Effects** (when requested): Does the light come from a believable place and fall off softly? Is the haze continuous, or does it stop in the air or cover people? Did hands, instruments or objects get darkened or fogged by mistake? Are lamps, stands or people visible that the user did not want?
 
