@@ -177,7 +177,9 @@ public static class LutTools {
   }
 
   // Applies the LUT inside an uncompressed 16-bit RGB TIFF. Only pixel values change, so metadata and the ICC profile stay.
-  public static void ApplyTiff(string tif, string cube) {
+  // strength 0 to 1 blends between the untouched picture and the full LUT, like the opacity of a layer.
+  public static void ApplyTiff(string tif, string cube, double strength) {
+    float mix = (float)Math.Max(0, Math.Min(1, strength));
     int n; var t = Load(cube, out n); var f = File.ReadAllBytes(tif); bool le = f[0] == 'I';
     Func<long, int, long> rd = (p, c) => { long v = 0; for (int i = 0; i < c; i++) v |= (long)f[p + (le ? i : c - 1 - i)] << (8 * i); return v; };
     long ifd = rd(4, 4); int cnt = (int)rd(ifd, 2); var tags = new Dictionary<int, long[]>();
@@ -195,7 +197,7 @@ public static class LutTools {
         for (int i = k * 65536; i < end; i++) {
           long p = start + (long)i * 6;
           Look(t, n, (f[p + lo] | f[p + hi] << 8) / 65535f, (f[p + 2 + lo] | f[p + 2 + hi] << 8) / 65535f, (f[p + 4 + lo] | f[p + 4 + hi] << 8) / 65535f, o);
-          for (int c = 0; c < 3; c++) { int v = (int)(Math.Max(0f, Math.Min(1f, o[c])) * 65535 + 0.5f); f[p + c * 2 + lo] = (byte)v; f[p + c * 2 + hi] = (byte)(v >> 8); }
+          for (int c = 0; c < 3; c++) { float was = (f[p + c * 2 + lo] | f[p + c * 2 + hi] << 8) / 65535f; int v = (int)((was + mix * (Math.Max(0f, Math.Min(1f, o[c])) - was)) * 65535 + 0.5f); f[p + c * 2 + lo] = (byte)v; f[p + c * 2 + hi] = (byte)(v >> 8); }
         }
       });
     }

@@ -43,11 +43,29 @@ try {
   $id = @('LUT_3D_SIZE 2') + (0, 1 | ForEach-Object { $z = $_; 0, 1 | ForEach-Object { $y = $_; 0, 1 | ForEach-Object { "$(1 - $_) $(1 - $y) $(1 - $z)" } } }); [IO.File]::WriteAllLines("$t\neg.cube", [string[]]$id)
   Test-That 'a broken LUT is reported' ([bool]([LutTools]::Check("$t\neg.cube") -match 'PROBLEM'))
 
+  # A tiny 16-bit TIFF with a black and a white pixel, and a LUT that turns tones around.
+  function New-DeepTiff([string]$file) {
+    $le = { param([long]$v, [int]$c) for ($i = 0; $i -lt $c; $i++) { [byte](($v -shr (8 * $i)) -band 255) } }; $tag = { param($id, $type, $num, $v) & $le $id 2; & $le $type 2; & $le $num 4; & $le $v 4 }
+    $bytes = @(0x49, 0x49, 42, 0) + @(& $le 26 4) + @(0) * 6 + @(255) * 6 + @(16, 0, 16, 0, 16, 0)
+    $bytes += @(& $le 8 2) + @(& $tag 256 3 1 2) + @(& $tag 257 3 1 1) + @(& $tag 258 3 3 20) + @(& $tag 259 3 1 1) + @(& $tag 262 3 1 2) + @(& $tag 273 4 1 8) + @(& $tag 277 3 1 3) + @(& $tag 279 4 1 12) + @(0, 0, 0, 0)
+    [IO.File]::WriteAllBytes($file, [byte[]]$bytes)
+  }
+  foreach ($q in @(1, 65535), @(0.25, 16384), @(0, 0)) {
+    New-DeepTiff "$t\deep.tif"; [LutTools]::ApplyTiff("$t\deep.tif", "$t\neg.cube", $q[0]); $z = [IO.File]::ReadAllBytes("$t\deep.tif"); $v = [BitConverter]::ToUInt16($z, 8); $x = [BitConverter]::ToUInt16($z, 14)
+    Test-That "LUT strength $($q[0])" ([Math]::Abs($v - $q[1]) -le 1 -and [Math]::Abs($x - (65535 - $q[1])) -le 1) "black $v, white $x"
+  }
+
   'Measuring'
   $m = & "$s\measure-level.ps1" -Folder "$t\src"; Test-That 'level photo measures level' ([Math]::Abs($m[0].VMid) -le 0.3) $m[0].VMid; Test-That '2 degree tilt is found' ([Math]::Abs($m[1].VMid - 2) -le 0.4) $m[1].VMid
   $k = & "$s\measure-skin.ps1" -Folder "$t\src" -Regions 'A one:Person:0.37,0.25,0.43,0.38'; Test-That 'skin is measured' ($k.Note -eq 'natural') "$k"
   $u = & "$s\check-untouched.ps1" -Before "$t\src\A one.jpg" -After "$t\src\A one.jpg"; Test-That 'identical pictures are unchanged' ($u -like 'UNCHANGED*')
   $u = & "$s\check-untouched.ps1" -Before "$t\src\A one.jpg" -After "$t\src\B.jpg"; Test-That 'different pictures are changed' ($u -like 'CHANGED*')
+  New-Item -ItemType Directory "$t\spot" | Out-Null; $im = [Drawing.Image]::FromFile("$t\src\A one.jpg"); $z = New-Object Drawing.Bitmap $im; $im.Dispose(); $z.Save("$t\spot\a.png"); $g = [Drawing.Graphics]::FromImage($z); $g.FillRectangle([Drawing.Brushes]::Red, 120, 80, 240, 160); $g.Dispose(); $z.Save("$t\spot\b.png"); $z.Dispose()
+  $u = & "$s\check-untouched.ps1" -Before "$t\spot\a.png" -After "$t\spot\b.png" -Allow '0.1,0.1,0.3,0.3'; Test-That 'a change inside the allowed box is fine' ($u -like 'UNCHANGED*') $u
+  $u = & "$s\check-untouched.ps1" -Before "$t\spot\a.png" -After "$t\spot\b.png" -Allow '0.1,0.1,0.2,0.3'; Test-That 'a change that leaves the box is found' ($u -like 'CHANGED*') $u
+  $k = & "$s\measure-skin.ps1" -Folder "$t\src" -Before "$t\src" -Regions 'A one:Person:0.37,0.25,0.43,0.38'; Test-That 'skin of the same picture did not change' ($k.LightChange -eq 0 -and $k.ChromaChange -eq 0 -and $k.HueChange -eq 0) "$k"
+  $k = & "$s\measure-skin.ps1" -Folder "$t\lutprev" -Before "$t\src" -Regions 'A one:Person:0.37,0.25,0.43,0.38'; Test-That 'a change of skin is measured' ([Math]::Abs($k.LightChange) + [Math]::Abs($k.ChromaChange) + [Math]::Abs($k.HueChange) -gt 0) "$k"
+  New-Item -ItemType Directory "$t\square" | Out-Null; New-Scene "$t\square\A one.jpg" 800 800 0 (60, 90, 200); Test-Throw 'skin in different crops is not compared' { & "$s\measure-skin.ps1" -Folder "$t\square" -Before "$t\src" -Regions 'A one:Person:0.37,0.25,0.43,0.38' }
   $c = & "$s\check-photos.ps1" -Edits "$t\lutprev" -Before "$t\src" -All; Test-That 'photo statistics' ("$c" -match '2 photos measured')
 
   # Brightness against the original, in both directions, for single photos and for a whole set.
@@ -69,11 +87,19 @@ try {
   'Settings'
   foreach ($j in '', '{}') { [IO.File]::WriteAllText("$t\none.json", $j); $e = ''; try { [void](& "$s\render.ps1" -Source "$t\src" -Settings "$t\none.json" -Out "$t\none") } catch { $e = "$_" }; Test-That "no settings are refused: '$j'" ($e -match 'No settings in') $e }
 
+  $mask = '{"photos":{"B":{"masks":[{"name":"head","cx":0.5,"cy":0.5,"rx":0.1,"ry":0.1,"Exposure2012":1,"amount":AMOUNT}]}}}'
+  $try = { param($json, $more) [IO.File]::WriteAllText("$t\try.json", $json); $e = ''; try { [void](& "$s\render.ps1" -Source "$t\src" -Settings "$t\try.json" -Out "$t\try" -Only B @more) } catch { $e = "$_" }; $e }
+  Test-That 'a mask amount over 1 is refused' ((& $try $mask.Replace('AMOUNT', '1.5') @{}) -match 'amount must be'); Test-That 'an unknown mask cannot be skipped' ((& $try $mask.Replace('AMOUNT', '1') @{ SkipMask = 'hed' }) -match 'No mask has this name')
+  Test-That 'a LUT strength that is no fraction is refused' ((& $try '{"base":{"lutStrength":60}}' @{}) -match 'lutStrength must be' -and (& $try '{"photos":{"B":{"lutStrength":"half"}}}' @{}) -match 'lutStrength must be')
+
   'Review pictures'
   [void](& "$s\contact-sheet.ps1" -Folders "$t\src", "$t\lutprev" -OutFile "$t\sheet.jpg"); [void](& "$s\zoom.ps1" -Folders "$t\src", "$t\lutprev" -Regions 'A one:0.3,0.1,0.5,0.5' -OutFile "$t\zoom.jpg")
   [void](& "$s\halo-map.ps1" -Plain "$t\src" -Masked "$t\src" -Regions 'B:0,0,1,1' -OutFile "$t\halo.jpg"); Test-That 'sheets are written' ((Test-Path "$t\sheet.jpg") -and (Test-Path "$t\zoom.jpg") -and (Test-Path "$t\halo.jpg"))
   $p = & "$s\contact-sheet.ps1" -Folders "$t\src" -OutFile "$t\many.jpg" -PerSheet 1; Test-That 'large sets are split' (@($p).Count -eq 2)
 
+  [void](& "$s\contact-sheet.ps1" -Folders "$t\src" -OutFile "$t\gray.jpg" -View Gray); [void](& "$s\contact-sheet.ps1" -Folders "$t\src" -OutFile "$t\color.jpg"); [void](& "$s\contact-sheet.ps1" -Folders "$t\src" -OutFile "$t\blur.jpg" -View Blur)
+  $gray = [CheckTools]::Stats("$t\gray.jpg"); $col = [CheckTools]::Stats("$t\color.jpg"); $blur = [CheckTools]::Stats("$t\blur.jpg"); Test-That 'the gray view has no color and the same brightness' ($gray[2] -lt 1.5 -and $col[2] -gt 10 -and [Math]::Abs($gray[0] - $col[0]) -lt 2) "color $($gray[2]) / $($col[2]), light $($gray[0]) / $($col[0])"
+  Test-That 'the blurred view keeps light and color' ([Math]::Abs($blur[0] - $col[0]) -lt 2 -and [Math]::Abs($blur[2] - $col[2]) -lt 4) "light $($blur[0]) / $($col[0]), color $($blur[2]) / $($col[2])"
   Test-Throw 'a mistyped photo name is refused' { & "$s\contact-sheet.ps1" -Folders "$t\src" -OutFile "$t\x.jpg" -Only 'B', 'TYPO' }
   [void](& "$s\contact-sheet.ps1" -Folders "$t\src\B.jpg", "$t\ref\r.jpg" -Labels 'edit', 'reference' -OutFile "$t\new folder\row.jpg"); Test-That 'pictures with different names in one row, in a new folder' (Test-Path "$t\new folder\row.jpg")
   $o = powershell -NoProfile -ExecutionPolicy Bypass -File "$s\contact-sheet.ps1" -Folders "$t\src,$t\lutprev" -Only 'A one,B' -OutFile "$t\file.jpg"; Test-That 'lists work through powershell -File' (Test-Path "$t\file.jpg") "$o"
@@ -93,6 +119,11 @@ try {
   [void](& "$s\publish.ps1" -From "$t\src" -To "$t\out"); [void](& "$s\publish.ps1" -From "$t\lutprev" -To "$t\out" -Only 'B')
   $old = @(Get-ChildItem "$t\out\previous" -Recurse -File -Filter *.jpg); Test-That 'the earlier version is kept' ($old.Count -eq 1 -and $old[0].Name -eq 'B.jpg' -and (Get-FileHash $old[0].FullName).Hash -eq (Get-FileHash "$t\src\B.jpg").Hash)
   New-Item -ItemType Directory "$t\orig" | Out-Null; Copy-Item "$t\src\B.jpg" "$t\orig"; Test-Throw 'originals are never replaced' { & "$s\publish.ps1" -From "$t\lutprev" -To "$t\orig" -Only B }; Test-That 'and stay in place' ((Get-FileHash "$t\orig\B.jpg").Hash -eq (Get-FileHash "$t\src\B.jpg").Hash)
+  New-Item -ItemType Directory "$t\lay\raw" | Out-Null; Copy-Item "$t\src\B.jpg" "$t\lay"; [IO.File]::WriteAllText("$t\lay\B.psd", 'layers'); [IO.File]::WriteAllText("$t\lay\raw\B.done", "MaxSize=0 Psd=True`n")
+  [void](& "$s\publish.ps1" -From "$t\lay" -To "$t\lay1"); Test-That 'a PSD is not delivered by default' (-not (Test-Path "$t\lay1\B.psd"))
+  [void](& "$s\publish.ps1" -From "$t\lay" -To "$t\lay2" -Psd); Test-That 'a PSD is delivered on request' ((Test-Path "$t\lay2\B.psd") -and (Test-Path "$t\lay2\B.jpg"))
+  New-Item -ItemType Directory "$t\lay3" | Out-Null; [IO.File]::WriteAllText("$t\lay3\B.psd", 'mine'); Test-Throw "the user's own PSD is never replaced" { & "$s\publish.ps1" -From "$t\lay" -To "$t\lay3" -Psd }; Test-That 'and stays as it was' ([IO.File]::ReadAllText("$t\lay3\B.psd") -eq 'mine')
+  [IO.File]::WriteAllText("$t\lay\raw\B.done", "MaxSize=0`n"); Test-Throw 'a PSD from an earlier render is refused' { & "$s\publish.ps1" -From "$t\lay" -To "$t\lay4" -Psd }
   Test-Throw 'generative fill needs the explicit switch' { & "$s\generative-fill.ps1" -Image "$t\src\B.jpg" -Out "$t\g.jpg" -Extend '0,0,.1,0' -UserAskedForThis:$false }
 
   if ($WithPhotoshop) {
@@ -104,6 +135,14 @@ try {
     Import-Tool LutTools; $lit = { param($dir, $n, $x) [LutTools]::Skin("$t\$dir\$n.jpg", [double[]]$x)[0] }; $head = 0.38, 0.28, 0.42, 0.36; $far = 0.8, 0.3, 0.9, 0.4
     Test-That 'the round mask lights the head' ((& $lit r 'A one' $head) -gt (& $lit p 'A one' $head) + 0.03); Test-That 'and nothing far away' ([Math]::Abs((& $lit r 'A one' $far) - (& $lit p 'A one' $far)) -lt 0.01)
     $up = 0.7, 0.02, 0.9, 0.1; $down = 0.7, 0.85, 0.9, 0.95; Test-That 'the linear mask darkens the top' ((& $lit r B $up) -lt (& $lit p B $up) - 0.05); Test-That 'and not the bottom' ([Math]::Abs((& $lit r B $down) - (& $lit p B $down)) -lt 0.01)
+    [IO.File]::WriteAllText("$t\half.json", $cfg.Replace('"name":"head",', '"name":"head","amount":0.5,')); [void](& "$s\render.ps1" -Source "$t\src" -Settings "$t\half.json" -Out "$t\half" -Only 'A one' -Photoshop $Photoshop)
+    $x = (& $lit half 'A one' $head), (& $lit p 'A one' $head), (& $lit r 'A one' $head); Test-That 'half the amount lights the head less' ($x[0] -gt $x[1] + 0.01 -and $x[0] -lt $x[2] - 0.01) "$x"
+    [void](& "$s\render.ps1" -Source "$t\src" -Settings "$t\s.json" -Out "$t\skip" -Only 'A one' -SkipMask head -Photoshop $Photoshop); Test-That 'a skipped mask does nothing' ([Math]::Abs((& $lit skip 'A one' $head) - $x[1]) -lt 0.01)
+    Test-That 'no PSD by default' (-not (Get-ChildItem "$t\r", "$t\q" -Filter *.psd))
+    [IO.File]::WriteAllText("$t\layers.json", $cfg.Replace('"base":{}', '"base":{"lutStrength":0.5}')); [void](& "$s\render.ps1" -Source "$t\src" -Settings "$t\layers.json" -Out "$t\layers" -Lut "$t\look.cube" -Only 'A one' -MaxSize 600 -Psd -Photoshop $Photoshop)
+    $o = Invoke-Photoshop (Connect-Photoshop $Photoshop) "var d = openNew($(ConvertTo-JsPath "$t\layers\A one.psd")); try { var a = []; for (var i = 0; i < d.layers.length; i++) a.push(d.layers[i].name + '=' + Math.round(d.layers[i].opacity) + '=' + d.layers[i].visible); result = a.join('|'); d.flatten(); saveJpeg(d, $(ConvertTo-JsPath "$t\flat.jpg"), 12); } finally { d.close(SaveOptions.DONOTSAVECHANGES); }"
+    Test-That 'the PSD has its three layers' ($o -match '^Finished edit without local masks.*=100=false\|LUT.*=50=true\|Edit before the LUT=100=true$') $o
+    $u = & "$s\check-untouched.ps1" -Before "$t\layers\A one.jpg" -After "$t\flat.jpg"; Test-That 'the PSD looks like the JPEG' ($u -like 'UNCHANGED*') $u
     $m = & "$s\measure-level.ps1" -Folder "$t\r" -Only B; Test-That 'the tilt is corrected' ([Math]::Abs($m.VMid) -le 0.4) $m.VMid
     $im = [Drawing.Image]::FromFile("$t\q\B.jpg"); Test-That 'small LUT render' ([Math]::Max($im.Width, $im.Height) -eq 600) "$($im.Width)x$($im.Height)"; $im.Dispose()
     Test-Throw 'a crop through a protected area is refused' { [IO.File]::WriteAllText("$t\k.json", '{"photos":{"B":{"crop":[0.4,0,1,1],"keep":[[0.3,0.2,0.5,0.9]]}}}'); & "$s\render.ps1" -Source "$t\src" -Settings "$t\k.json" -Out "$t\k" -Only B -Photoshop $Photoshop }

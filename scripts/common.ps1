@@ -80,6 +80,28 @@ function Open-Upright([string]$Path) {
   $im
 }
 
+function Convert-View($Image, [string]$View) {
+  # Gray shows only brightness. Blur leaves large areas of light and color. Both reveal faults that detail and color hide. Replaces $Image.
+  if (-not $View -or $View -eq 'Color') { return $Image }
+  $z = [Math]::Min(1, 1400 / [Math]::Max($Image.Width, $Image.Height)); $w = [Math]::Max(1, [int]($Image.Width * $z)); $h = [Math]::Max(1, [int]($Image.Height * $z))
+  $draw = {
+    param($from, [int]$tw, [int]$th, $matrix)
+    $o = New-Object Drawing.Bitmap $tw, $th, ([Drawing.Imaging.PixelFormat]::Format24bppRgb); $g = [Drawing.Graphics]::FromImage($o); $g.InterpolationMode = 'HighQualityBicubic'; $g.PixelOffsetMode = 'Half'
+    $a = New-Object Drawing.Imaging.ImageAttributes; $a.SetWrapMode([Drawing.Drawing2D.WrapMode]::TileFlipXY); if ($matrix) { $a.SetColorMatrix($matrix) }
+    $g.DrawImage($from, (New-Object Drawing.Rectangle 0, 0, $tw, $th), 0, 0, $from.Width, $from.Height, [Drawing.GraphicsUnit]::Pixel, $a); $a.Dispose(); $g.Dispose(); $o
+  }
+  if ($View -eq 'Gray') {
+    $m = New-Object Drawing.Imaging.ColorMatrix; $m.Matrix00 = $m.Matrix01 = $m.Matrix02 = 0.2126; $m.Matrix10 = $m.Matrix11 = $m.Matrix12 = 0.7152; $m.Matrix20 = $m.Matrix21 = $m.Matrix22 = 0.0722
+    $out = & $draw $Image $w $h $m
+  } else {
+    # Halving step by step averages all pixels. One big step would skip most of them.
+    $cur = & $draw $Image $w $h $null
+    while ([Math]::Max($cur.Width, $cur.Height) -gt 48) { $next = & $draw $cur ([Math]::Max(1, [int]($cur.Width / 2))) ([Math]::Max(1, [int]($cur.Height / 2))) $null; $cur.Dispose(); $cur = $next }
+    $out = & $draw $cur $w $h $null; $cur.Dispose()
+  }
+  $Image.Dispose(); $out
+}
+
 function Save-Jpeg($Bitmap, [string]$Path, [int]$Quality = 88) {
   # For review pictures only. Finished photos are saved by Photoshop or JpegTools.
   New-Parent $Path

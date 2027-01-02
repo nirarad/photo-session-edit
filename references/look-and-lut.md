@@ -28,6 +28,7 @@ A small, clean effect is better than a strong one. Exposure, contrast and satura
 
 ## Good to know
 
+- One photo gets too much of the look: give it a lower `lutStrength` in `settings.json`. Rebuild the LUT only if it is wrong for most photos.
 - The LUT is applied to 16-bit data after Camera Raw. It is not stored in the RAW settings, so a RAW copy opened by hand looks different. Tell the user, and deliver the `.cube` with the photos. It also works in Photoshop (Color Lookup), Premiere Pro, DaVinci Resolve and similar programs, on sRGB pictures.
 - Different light within one session (day and night, indoor and outdoor) often needs one LUT per group.
 - With one reference only, keep `ColorStrength` at 0.5 or less.

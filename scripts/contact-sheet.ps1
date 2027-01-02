@@ -8,12 +8,13 @@ param(
   [string[]]$Labels,
   [int]$Cell = 420,
   [int]$PerRow = 0,        # photos per row. 0 = chosen so the sheet is at most about 1600 pixels wide
-  [int]$PerSheet = 12
+  [int]$PerSheet = 12,
+  [ValidateSet('Color', 'Gray', 'Blur')][string]$View = 'Color'   # Gray = brightness only, Blur = large areas of light and color only
 )
 . "$PSScriptRoot\common.ps1"
 $Folders = Expand-List $Folders; $Labels = Expand-List $Labels
 if (-not @($Folders | Where-Object { Test-Path -LiteralPath $_ -PathType Container })) {
-  $w = [Math]::Min(700, [Math]::Floor(1680 / $Folders.Count)); $ims = @($Folders | ForEach-Object { Open-Upright (Resolve-Path -LiteralPath $_).ProviderPath })
+  $w = [Math]::Min(700, [Math]::Floor(1680 / $Folders.Count)); $ims = @($Folders | ForEach-Object { Convert-View (Open-Upright (Resolve-Path -LiteralPath $_).ProviderPath) $View })
   $z = @($ims | ForEach-Object { [Math]::Min(($w - 6) / $_.Width, 900 / $_.Height) }); $h = 0; for ($i = 0; $i -lt $ims.Count; $i++) { $h = [Math]::Max($h, [int]($ims[$i].Height * $z[$i])) }
   $b = New-Object Drawing.Bitmap ([int]($w * $ims.Count)), ($h + 24); $g = [Drawing.Graphics]::FromImage($b); $g.InterpolationMode = 'HighQualityBicubic'; $g.Clear([Drawing.Color]::FromArgb(70, 70, 70)); $font = New-Object Drawing.Font 'Arial', 12
   for ($i = 0; $i -lt $ims.Count; $i++) { $g.DrawImage($ims[$i], [int]($i * $w), 22, [int]($ims[$i].Width * $z[$i]), [int]($ims[$i].Height * $z[$i])); $g.DrawString($(if ($Labels[$i]) { $Labels[$i] } else { [IO.Path]::GetFileNameWithoutExtension($Folders[$i]) }), $font, [Drawing.Brushes]::White, [single]($i * $w), 2); $ims[$i].Dispose() }
@@ -42,7 +43,7 @@ for ($s = 0; $s -lt $sheets; $s++) {
   $g = [Drawing.Graphics]::FromImage($b); $g.InterpolationMode = 'HighQualityBicubic'; $g.Clear([Drawing.Color]::FromArgb(70, 70, 70))
   foreach ($q in $pics) {
     $y = 0; for ($r = 0; $r -lt $q.Row; $r++) { $y += $rowH[$r] }
-    $im = Open-Upright $q.Path; $g.DrawString($q.Text, $font, [Drawing.Brushes]::White, [single]$q.X, [single]$y); $g.DrawImage($im, [int]$q.X, [int]($y + 20), [int]$q.W, [int]$q.H); $im.Dispose()
+    $im = Convert-View (Open-Upright $q.Path) $View; $g.DrawString($q.Text, $font, [Drawing.Brushes]::White, [single]$q.X, [single]$y); $g.DrawImage($im, [int]$q.X, [int]($y + 20), [int]$q.W, [int]$q.H); $im.Dispose()
   }
   $file = if ($sheets -eq 1) { $OutFile } else { [IO.Path]::Combine((Split-Path $OutFile -Parent), "$([IO.Path]::GetFileNameWithoutExtension($OutFile))_$($s + 1)$([IO.Path]::GetExtension($OutFile))") }
   Save-Jpeg $b $file; $size = "$($b.Width)x$($b.Height)"; $g.Dispose(); $b.Dispose(); "$file  $size"

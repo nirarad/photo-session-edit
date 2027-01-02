@@ -8,6 +8,8 @@ param(
   [string]$Lut,
   [string]$Neutral,          # folder with neutral full-frame renders. Saves one extra opening per cropped photo.
   [switch]$NoMasks,          # for the halo check: the same render without local masks
+  [string[]]$SkipMask,       # leave out only the masks with these names, to see what each one does
+  [switch]$Psd,              # ONLY when the user asked for it: also save a layered 16-bit PSD beside each JPEG
   [int]$MaxSize = 0,         # longest side in pixels for fast tests. 0 = full size
   [switch]$Resume,           # skip photos already rendered with exactly the same settings, LUT and size
   [string]$Photoshop,        # part of a version name, for example "2025". Default: the newest installed
@@ -29,13 +31,14 @@ if ($cfg.photos) {
   $cfg.photos.PSObject.Properties | Where-Object { $known -notcontains $_.Name } | ForEach-Object { Write-Warning "Settings for '$($_.Name)' match no photo." }
 }
 $lutHash = if ($Lut) { (Get-FileHash -LiteralPath $Lut).Hash } else { 'none' }
+$SkipMask = @(Expand-List $SkipMask)
 function Get-Stamp($f) {
   # Everything that decides how the finished file looks. Compared by -Resume, and MaxSize also by publish.ps1.
   $own = if ($cfg.photos) { $cfg.photos.PSObject.Properties[$f.BaseName] }
-  "MaxSize=$MaxSize Quality=$Quality NoMasks=$([bool]$NoMasks) Lut=$lutHash File=$($f.Length)`n$(ConvertTo-Json $cfg.base -Depth 9 -Compress)`n$(if ($own) { ConvertTo-Json $own.Value -Depth 9 -Compress })"
+  "MaxSize=$MaxSize Quality=$Quality NoMasks=$([bool]$NoMasks) Lut=$lutHash File=$($f.Length)$(if ($SkipMask) { " SkipMask=$($SkipMask -join ',')" })$(if ($Psd) { ' Psd=True' })`n$(ConvertTo-Json $cfg.base -Depth 9 -Compress)`n$(if ($own) { ConvertTo-Json $own.Value -Depth 9 -Compress })"
 }
 if ($Resume) {
-  $files = @($files | Where-Object { $d = Join-Path $rawDir ($_.BaseName + '.done'); -not ((Test-Path -LiteralPath (Join-Path $Out ($_.BaseName + '.jpg'))) -and (Test-Path -LiteralPath $d) -and [IO.File]::ReadAllText($d) -ceq (Get-Stamp $_)) })
+  $files = @($files | Where-Object { $d = Join-Path $rawDir ($_.BaseName + '.done'); -not ((Test-Path -LiteralPath (Join-Path $Out ($_.BaseName + '.jpg'))) -and (Test-Path -LiteralPath $d) -and [IO.File]::ReadAllText($d) -ceq (Get-Stamp $_) -and (-not $Psd -or (Test-Path -LiteralPath (Join-Path $Out ($_.BaseName + '.psd'))))) })
   if (-not $files) { 'Everything is already rendered.'; return }
 }
 
@@ -52,12 +55,18 @@ function Test-Names($object, [string[]]$names, [string[]]$own, [string]$where) {
     Write-Warning "${where}: '$p' is not a known setting. Camera Raw probably ignores it."
   }
 }
-if ($cfg.base) { Test-Names $cfg.base $globalNames @('note') 'base' }
+function Test-Fraction($object, [string]$name, [string]$where) {
+  if ($null -eq $object -or $null -eq $object.$name) { return }
+  $v = $object.$name; if ($v -is [string] -or $v -is [array] -or $v -is [bool] -or [double]$v -lt 0 -or [double]$v -gt 1) { throw "${where}: $name must be a number from 0 to 1." }
+}
+if ($cfg.base) { Test-Names $cfg.base $globalNames @('lutStrength', 'note') 'base'; Test-Fraction $cfg.base 'lutStrength' 'base' }
+$maskNames = @()
 foreach ($f in $files) {
   $own = if ($cfg.photos) { $cfg.photos.PSObject.Properties[$f.BaseName] }; if (-not $own) { continue }
-  Test-Names $own.Value $globalNames @('crop', 'level', 'keep', 'masks', 'note') $f.BaseName
-  foreach ($m in $own.Value.masks) { Test-Names $m $localNames @('name', 'type', 'cx', 'cy', 'rx', 'ry', 'feather', 'from', 'to', 'lumMin', 'lumMax', 'lumFeather', 'note') "$($f.BaseName), mask '$($m.name)'" }
+  Test-Names $own.Value $globalNames @('crop', 'level', 'keep', 'masks', 'lutStrength', 'note') $f.BaseName; Test-Fraction $own.Value 'lutStrength' $f.BaseName
+  foreach ($m in $own.Value.masks) { $maskNames += [string]$m.name; Test-Fraction $m 'amount' "$($f.BaseName), mask '$($m.name)'"; Test-Names $m $localNames @('name', 'type', 'amount', 'cx', 'cy', 'rx', 'ry', 'feather', 'from', 'to', 'lumMin', 'lumMax', 'lumFeather', 'note') "$($f.BaseName), mask '$($m.name)'" }
 }
+$unknown = @($SkipMask | Where-Object { $maskNames -notcontains $_ }); if ($unknown) { throw "No mask has this name in the chosen photos: $($unknown -join ', ')" }
 $n6 = { param($q) ([double]$q).ToString('0.######', $Inv) }
 
 function Convert-Point([double]$x, [double]$y, [int]$orientation) {
@@ -71,12 +80,12 @@ function Convert-Point([double]$x, [double]$y, [int]$orientation) {
 function New-Masks($masks, $orientation) {
   $n = 0; $items = ''
   foreach ($m in $masks) {
-    $n++; $loc = ''
+    $n++; $loc = ''; $amount = [double](Get-Value $m 'amount' 1)
     foreach ($p in $m.PSObject.Properties) {
       if ($p.Name -cmatch '^[A-Z]') {
         # Slider units in the JSON. Camera Raw stores local exposure as EV/4 and the others as value/100.
         $d = if ($p.Name -eq 'Exposure2012') { 4 } else { 100 }
-        $loc += " crs:Local$($p.Name)=`"$(& $n6 ([double]$p.Value / $d))`""
+        $loc += " crs:Local$($p.Name)=`"$(& $n6 ([double]$p.Value * $amount / $d))`""
       }
     }
     if (-not $loc) { throw "Mask '$($m.name)' changes nothing." }
@@ -181,6 +190,37 @@ function Get-Aspect($file, [string]$copy, [string]$ext) {
   $w, $h = $s.Split('x'); [double]::Parse($w, $Inv) / [double]::Parse($h, $Inv)
 }
 
+function New-Temp { $p = Join-Path ([IO.Path]::GetTempPath()) ('pse_' + [guid]::NewGuid().ToString('N') + '.tif'); $script:temp += $p; $p }
+
+function Save-Render([string]$copy, [string]$tif, [string]$jpg) {
+  # Opens one RAW copy with its settings. Saves a 16-bit TIFF for further steps, or the finished JPEG.
+  $save = if ($tif) { "var q = new TiffSaveOptions(); q.imageCompression = TIFFEncoding.NONE; q.byteOrder = ByteOrder.IBM; q.interleaveChannels = true; q.layers = false; q.embedColorProfile = true; d.saveAs(new File($(ConvertTo-JsPath $tif)), q, true, Extension.LOWERCASE);" } else { "saveJpeg(d, $(ConvertTo-JsPath $jpg), $Quality);" }
+  Invoke-Photoshop $app @"
+$openRaw var d = openNew($(ConvertTo-JsPath $copy), o);
+try {
+  var big = Math.max(d.width.as('px'), d.height.as('px')); if ($MaxSize > 0 && big > $MaxSize) d.resizeImage(UnitValue(d.width.as('px') * $MaxSize / big, 'px'), UnitValue(d.height.as('px') * $MaxSize / big, 'px'), null, ResampleMethod.BICUBIC);
+  result = Math.round(d.width.as('px')) + 'x' + Math.round(d.height.as('px')); var x = d.xmpMetadata.rawData, t = /crs:Temperature[>="]+(\d+)/.exec(x), n = /crs:Tint[>="]+([+-]?\d+)/.exec(x); if (t && n) result += ', white balance ' + t[1] + ' / ' + n[1]; $save
+} finally { d.close(SaveOptions.DONOTSAVECHANGES); }
+"@
+}
+
+function Save-Psd([string]$psd, [string]$bottom, [string]$name, $layers) {
+  # Pixel layers, so the file looks the same in every Photoshop version. What is visible on opening equals the JPEG.
+  $add = ($layers | ForEach-Object { "add($(ConvertTo-JsPath $_.File), $(ConvertTo-Json $_.Name), $(& $n6 $_.Opacity), $(([string]$_.Visible).ToLower()));" }) -join ' '
+  [void](Invoke-Photoshop $app @"
+if (isOpen($(ConvertTo-JsPath $psd))) throw 'the earlier PSD is open in Photoshop, close it first';
+var d = openNew($(ConvertTo-JsPath $bottom));
+try {
+  var add = function (path, name, opacity, visible) {
+    var s = openNew(path); try { app.activeDocument = s; s.artLayers[0].duplicate(d, ElementPlacement.PLACEATBEGINNING); } finally { s.close(SaveOptions.DONOTSAVECHANGES); }
+    app.activeDocument = d; var l = d.layers[0]; l.name = name; l.opacity = opacity; l.visible = visible;
+  };
+  d.artLayers[0].isBackgroundLayer = false; d.artLayers[0].name = $(ConvertTo-Json $name); $add
+  var p = new PhotoshopSaveOptions(); p.layers = true; p.embedColorProfile = true; d.saveAs(new File($(ConvertTo-JsPath $psd)), p, true, Extension.LOWERCASE);
+} finally { d.close(SaveOptions.DONOTSAVECHANGES); }
+"@)
+}
+
 $app = Connect-Photoshop $Photoshop
 "Photoshop $($app.Version), $($files.Count) photos"
 $failed = @()
@@ -192,6 +232,8 @@ foreach ($f in $files) {
     if ($own) { foreach ($p in $own.Value.PSObject.Properties) { $values[$p.Name] = $p.Value } }
     $script:levelNote = ''; $orientation = 1
     if ($NoMasks) { $values.Remove('masks') }
+    elseif ($SkipMask -and $values['masks']) { $values['masks'] = @($values['masks'] | Where-Object { $SkipMask -notcontains [string]$_.name }) }
+    $strength = if (-not $Lut) { 0 } elseif ($null -ne $values['lutStrength']) { [double]$values['lutStrength'] } else { 1 }; $values.Remove('lutStrength')
     $copy = Join-Path $rawDir $f.Name; $ext = $f.Extension.TrimStart('.').ToUpper()
     $done = Join-Path $rawDir ($f.BaseName + '.done'); if (Test-Path -LiteralPath $done) { Remove-Item -LiteralPath $done }
     if (-not (Test-Path -LiteralPath $copy) -or $EmbeddedExtensions -contains $f.Extension.ToLower()) { Copy-Item -LiteralPath $f.FullName $copy -Force; (Get-Item -LiteralPath $copy).IsReadOnly = $false }
@@ -213,24 +255,33 @@ foreach ($f in $files) {
       if ($null -eq $values['Temperature'] -or $null -eq $values['Tint']) { throw 'Set Temperature and Tint together. A render prints the as-shot values.' }
       $values['WhiteBalance'] = 'Custom'
     }
-    Write-RawSettings $copy (New-Xmp $values $ext $orientation)
     $jpg = Join-Path $Out ($f.BaseName + '.jpg')
-    $tif = Join-Path ([IO.Path]::GetTempPath()) ('pse_' + [guid]::NewGuid().ToString('N') + '.tif')
-    $save = if ($Lut) { "var q = new TiffSaveOptions(); q.imageCompression = TIFFEncoding.NONE; q.byteOrder = ByteOrder.IBM; q.interleaveChannels = true; q.layers = false; q.embedColorProfile = true; d.saveAs(new File($(ConvertTo-JsPath $tif)), q, true, Extension.LOWERCASE);" } else { "saveJpeg(d, $(ConvertTo-JsPath $jpg), $Quality);" }
+    $script:temp = @()
     try {
-      $r = Invoke-Photoshop $app @"
-$openRaw var d = openNew($(ConvertTo-JsPath $copy), o);
-try {
-  var big = Math.max(d.width.as('px'), d.height.as('px')); if ($MaxSize > 0 && big > $MaxSize) d.resizeImage(UnitValue(d.width.as('px') * $MaxSize / big, 'px'), UnitValue(d.height.as('px') * $MaxSize / big, 'px'), null, ResampleMethod.BICUBIC);
-  result = Math.round(d.width.as('px')) + 'x' + Math.round(d.height.as('px')); var x = d.xmpMetadata.rawData, t = /crs:Temperature[>="]+(\d+)/.exec(x), n = /crs:Tint[>="]+([+-]?\d+)/.exec(x); if (t && n) result += ', white balance ' + t[1] + ' / ' + n[1]; $save
-} finally { d.close(SaveOptions.DONOTSAVECHANGES); }
-"@
-      if ($Lut) {
-        [LutTools]::ApplyTiff($tif, $Lut)
-        [void](Invoke-Photoshop $app "var d = openNew($(ConvertTo-JsPath $tif)); try { saveJpeg(d, $(ConvertTo-JsPath $jpg), $Quality); } finally { d.close(SaveOptions.DONOTSAVECHANGES); }")
-        $r += ', LUT'
+      $layers = @()
+      if ($Psd -and $values['masks']) {
+        # First, because the RAW copy must end up with the real settings.
+        $bare = [ordered]@{}; foreach ($k in $values.Keys) { if ($k -ne 'masks') { $bare[$k] = $values[$k] } }
+        $plain = New-Temp; Write-RawSettings $copy (New-Xmp $bare $ext $orientation); [void](Save-Render $copy $plain)
+        if ($strength -gt 0) { [LutTools]::ApplyTiff($plain, $Lut, $strength) }
+        $layers += @{ File = $plain; Name = 'Finished edit without local masks (hidden)'; Opacity = 100; Visible = $false }
       }
-    } finally { if (Test-Path -LiteralPath $tif) { Remove-Item -LiteralPath $tif } }
+      Write-RawSettings $copy (New-Xmp $values $ext $orientation)
+      if ($strength -gt 0 -or $Psd) {
+        $tif = New-Temp; $r = Save-Render $copy $tif; $final = $tif
+        if ($strength -gt 0) {
+          if ($Psd) {
+            # The full LUT as a layer, with the strength as its opacity.
+            $look = New-Temp; Copy-Item -LiteralPath $tif $look; [LutTools]::ApplyTiff($look, $Lut, 1)
+            $layers = @(@{ File = $look; Name = 'LUT (opacity = strength)'; Opacity = 100 * $strength; Visible = $true }) + $layers
+            $final = New-Temp; Copy-Item -LiteralPath $tif $final
+          }
+          [LutTools]::ApplyTiff($final, $Lut, $strength); $r += ', LUT' + $(if ($strength -lt 1) { " $([Math]::Round(100 * $strength))%" })
+        }
+        [void](Invoke-Photoshop $app "var d = openNew($(ConvertTo-JsPath $final)); try { saveJpeg(d, $(ConvertTo-JsPath $jpg), $Quality); } finally { d.close(SaveOptions.DONOTSAVECHANGES); }")
+        if ($Psd) { Save-Psd (Join-Path $Out ($f.BaseName + '.psd')) $tif $(if ($strength -gt 0) { 'Edit before the LUT' } else { 'Edit' }) $layers; $r += ', PSD' }
+      } else { $r = Save-Render $copy '' $jpg }
+    } finally { $script:temp | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Remove-Item -LiteralPath $_ } }
     [IO.File]::WriteAllText((Join-Path $rawDir ($f.BaseName + '.done')), (Get-Stamp $f))
     "$($f.BaseName): $r$script:levelNote"
   } catch { $failed += $f.BaseName; "$($f.BaseName): FAILED. $($_.Exception.Message)" }
