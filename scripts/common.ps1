@@ -83,7 +83,7 @@ function Open-Upright([string]$Path) {
 function Convert-View($Image, [string]$View) {
   # Gray shows only brightness. Blur leaves large areas of light and color. Both reveal faults that detail and color hide. Replaces $Image.
   if (-not $View -or $View -eq 'Color') { return $Image }
-  $z = [Math]::Min(1, 1400 / [Math]::Max($Image.Width, $Image.Height)); $w = [Math]::Max(1, [int]($Image.Width * $z)); $h = [Math]::Max(1, [int]($Image.Height * $z))
+  $z = [Math]::Min(1.0, 1400 / [Math]::Max($Image.Width, $Image.Height)); $w = [Math]::Max(1, [int]($Image.Width * $z)); $h = [Math]::Max(1, [int]($Image.Height * $z))
   $draw = {
     param($from, [int]$tw, [int]$th, $matrix)
     $o = New-Object Drawing.Bitmap $tw, $th, ([Drawing.Imaging.PixelFormat]::Format24bppRgb); $g = [Drawing.Graphics]::FromImage($o); $g.InterpolationMode = 'HighQualityBicubic'; $g.PixelOffsetMode = 'Half'
