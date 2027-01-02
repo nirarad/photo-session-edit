@@ -10,6 +10,16 @@ Run `select-subject.ps1`, then decide with your own eyes. Photoshop finds what s
 
 Every visible person gets their own color and brightness decision. Keep joint subjects within about 0.10 `Light` of each other (`measure-skin.ps1`). A secondary person can be up to 0.15 darker, but stays readable. Leave silhouettes alone.
 
+## Order of work
+
+1. **Neutrals.** Find something that is really white or gray: a wall, a shirt, paper. Set the photo's white balance on it. If nothing is neutral, stay close to the original. Never add one fixed temperature or tint to every photo.
+2. **Whites and blacks.** Keep highlights where the original has them, neither pushed up nor dulled to gray. Keep real blacks black.
+3. **Overall exposure**, only if the whole photo is too dark. A dark face in front of a bright background is not a dark photo.
+4. **Faces, in masks.** Lift a dark face inside a soft mask, within the limits under "Brightness without halos". If the background was already brightened for the face, take that back.
+5. **Skin color, in the mask.** If correcting skin tints the walls, the correction belongs in the mask.
+
+A skin measurement says where to look. It is not a target to reach.
+
 ## Skin
 
 The goal is skin that looks naturally lit **in this scene**, in the direction of the reference. Colored light on skin is part of the photo.
@@ -30,7 +40,7 @@ The goal is skin that looks naturally lit **in this scene**, in the direction of
 
 - Set `lumMin` so that the skin reacts and the background does not. Its scale is not what the eye sees, see "Finding lumMin" in [settings.md](settings.md). If both are equally bright, only the shape of the mask can separate them.
 - One mask over a whole person is safe only against a black background. Otherwise use several small ellipses that end just inside the head, chest and arms.
-- Beside a bright wall, lift with a mask by at most +0.3 stops. Get the rest from the photo's own exposure.
+- Beside a bright wall, lift with a mask by at most +0.3 stops. Get the rest from the photo's own exposure, as long as `check-photos.ps1` shows that the whites and the background hold.
 - If a person is too bright, first lower the photo's `Highlights2012` and `Exposure2012`. Darkening with a mask leaves a dark patch around the person.
 - **Check every masked photo**: render the same settings again with `-NoMasks`, then `halo-map.ps1`. Only the person may light up on the map.
 

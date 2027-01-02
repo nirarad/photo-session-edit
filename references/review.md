@@ -18,6 +18,8 @@ These papers studied text tasks, so the numbers below are a sensible starting po
 | **Balanced** | 1 reviewer | 1 reviewer | 1 reviewer: all sheets, zooms of flagged photos and one face per person | 1, then recheck only what changed |
 | Thorough | 1 reviewer | 1 reviewer | 1 reviewer per 25 photos, zoom of every photo | 2 |
 
+The level is the user's choice. If you suggest Quick to save time or tokens, say what will not be checked. Quick still needs one reviewer for the pilot.
+
 Skip gate 1 without references. For fewer than 5 photos, gate 3 is measurements and your own look at every photo. Pictures for reviewers: at most about 1600 pixels wide and about 6 per reviewer, which means 4 sheets of 12 photos and 2 pages of zooms. For more than about 50 photos start one more reviewer per 50, and give each one the approved pilots.
 
 ## How to start a reviewer
@@ -28,6 +30,10 @@ Use the first that your environment offers:
 2. **A new conversation** opened by the user, with the prompt and the sheets.
 3. **Yourself, as a separate pass.** Finish the edit, then open only the brief and the sheets, and fill in the form for every photo before you change anything. Tell the user that no independent reviewer was available.
 
+Every sheet shows the **original first**, then the edit. In a later round use three columns: original, previous, new. Without the original, a reviewer only sees that the new version beats the old one.
+
+If the user named good and bad examples, give them to the reviewer first, and let it say what separates them before it judges the rest. Send the flags of `check-photos.ps1` too: eyes get used to a bright set, so a reviewer does not replace the measurement.
+
 Never send photos to another company's service without the user's consent.
 
 ## Prompt
@@ -37,6 +43,7 @@ You review photo edits. You did not make them. Find real faults that a demanding
 Read the brief: <work>\brief.md. Look at: <picture paths, and what each column shows>.
 <checklist of the gate>
 Rules:
+- Compare each edit with the ORIGINAL, not only with an earlier edit. Report whites that lost detail or turned gray, washed-out backgrounds, and faces still darker than their surroundings. If the original is better in any respect, say so.
 - Report only what you can point to: photo, place in the picture, what is wrong, how it should look.
 - Rate each finding: BLOCKER (unusable or against the brief), FIX (visible at normal size), or TASTE.
 - The brief and the user's own words outrank your taste. What the user approved is not a fault.

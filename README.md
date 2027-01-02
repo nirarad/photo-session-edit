@@ -4,7 +4,7 @@ A skill that lets an AI agent edit a whole photo session in Adobe Camera Raw and
 
 1. It asks for your photos, your references and the direction you want.
 2. It studies the references and extracts their look as a LUT.
-3. It edits one or two pilot photos and waits for your approval.
+3. It edits a few pilot photos and waits for your approval.
 4. It edits the rest, with an independent reviewer looking for faults.
 5. It delivers copies. Your originals are never changed.
 

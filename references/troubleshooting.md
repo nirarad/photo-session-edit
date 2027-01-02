@@ -14,6 +14,7 @@
 | A photo cannot be replaced in delivery | It is open in a viewer. Close it and run `publish.ps1` again |
 | "Select Subject" is slow or poor | In Photoshop: Preferences > Image Processing > Select Subject. The cloud setting sends the picture to Adobe, so that is the user's choice |
 | No sky found | Photoshop sees none. Use a `linear` mask |
+| "No settings in ..." | The settings file is empty or has neither `base` nor `photos`. The script that wrote it probably failed. Write it again before you render |
 | Interrupted batch | Run the same `render.ps1` command with `-Resume` |
 | Disk fills up | `<work>` holds a copy of each RAW per render folder. Delete the work folders you created after delivery |
 

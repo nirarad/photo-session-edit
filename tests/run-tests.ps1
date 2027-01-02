@@ -50,6 +50,25 @@ try {
   $u = & "$s\check-untouched.ps1" -Before "$t\src\A one.jpg" -After "$t\src\B.jpg"; Test-That 'different pictures are changed' ($u -like 'CHANGED*')
   $c = & "$s\check-photos.ps1" -Edits "$t\lutprev" -Before "$t\src" -All; Test-That 'photo statistics' ("$c" -match '2 photos measured')
 
+  # Brightness against the original, in both directions, for single photos and for a whole set.
+  function New-Gray([string]$file, [int]$add, [int]$white = 230) {
+    $b = New-Object Drawing.Bitmap 200, 100, ([Drawing.Imaging.PixelFormat]::Format24bppRgb); $g = [Drawing.Graphics]::FromImage($b); $v = 110 + $add; $g.Clear([Drawing.Color]::FromArgb($v, $v, $v))
+    $q = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb($white, $white, $white)); $g.FillRectangle($q, 0, 0, 20, 100); $q.Dispose(); $g.Dispose(); $b.Save($file, [Drawing.Imaging.ImageFormat]::Png); $b.Dispose()
+  }
+  New-Item -ItemType Directory "$t\g0", "$t\g1", "$t\g2" | Out-Null
+  1..6 | ForEach-Object { New-Gray "$t\g0\p$_.png" 0; New-Gray "$t\g1\p$_.png" 20; New-Gray "$t\g2\p$_.png" 0 }
+  New-Gray "$t\g2\p1.png" 20; New-Gray "$t\g2\p2.png" -20; New-Gray "$t\g2\p3.png" 0 250; New-Gray "$t\g2\p4.png" 0 210
+  $c = "$(& "$s\check-photos.ps1" -Edits "$t\g0" -Before "$t\g0" -OutFile "$t\new\c0.csv")"; Test-That 'an unchanged set has no flags' ($c -match ' 0 to look at' -and $c -cnotmatch 'WHOLE SET') $c
+  Test-That 'the full table is saved' (@(Import-Csv "$t\new\c0.csv").Count -eq 6)
+  $c = "$(& "$s\check-photos.ps1" -Edits "$t\g1" -Before "$t\g0")"; Test-That 'a whole set that got brighter is reported' ($c -match 'WHOLE SET BRIGHTER than the originals in the midtones') $c
+  $c = "$(& "$s\check-photos.ps1" -Edits "$t\g0" -Before "$t\g1")"; Test-That 'and one that got darker' ($c -match 'WHOLE SET DARKER than the originals in the midtones') $c
+  [void](& "$s\check-photos.ps1" -Edits "$t\g2" -Before "$t\g0" -OutFile "$t\c2.csv"); $c = @(Import-Csv "$t\c2.csv")
+  Test-That 'single photos: brighter and darker' ($c[0].Look -match 'midtones brighter' -and $c[1].Look -match 'midtones darker') "$($c[0].Look) / $($c[1].Look)"
+  Test-That 'single photos: whites pushed up and dulled' ($c[2].Look -match 'whites pushed up' -and $c[3].Look -match 'whites dulled' -and -not $c[4].Look) "$($c[2].Look) / $($c[3].Look) / $($c[4].Look)"
+
+  'Settings'
+  foreach ($j in '', '{}') { [IO.File]::WriteAllText("$t\none.json", $j); $e = ''; try { [void](& "$s\render.ps1" -Source "$t\src" -Settings "$t\none.json" -Out "$t\none") } catch { $e = "$_" }; Test-That "no settings are refused: '$j'" ($e -match 'No settings in') $e }
+
   'Review pictures'
   [void](& "$s\contact-sheet.ps1" -Folders "$t\src", "$t\lutprev" -OutFile "$t\sheet.jpg"); [void](& "$s\zoom.ps1" -Folders "$t\src", "$t\lutprev" -Regions 'A one:0.3,0.1,0.5,0.5' -OutFile "$t\zoom.jpg")
   [void](& "$s\halo-map.ps1" -Plain "$t\src" -Masked "$t\src" -Regions 'B:0,0,1,1' -OutFile "$t\halo.jpg"); Test-That 'sheets are written' ((Test-Path "$t\sheet.jpg") -and (Test-Path "$t\zoom.jpg") -and (Test-Path "$t\halo.jpg"))

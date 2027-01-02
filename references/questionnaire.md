@@ -11,7 +11,7 @@ Ask in two short rounds. Skip what is already known, and put your recommended ch
    - Landscape: nature, city or architecture without important people
    - Hybrid: people in a landscape or city
    - Mixed, decide for each photo (default)
-4. **What direction do you want?** Offer: match the references closely, take only their mood (default), or natural correction. Then one open question: *What do you like most in these references, and is there anything you do not want?*
+4. **What direction do you want?** Offer: match the references closely, take only their mood (default), or natural correction. Then one open question: *What do you like most in these references, and is there anything you do not want?* Without references, ask: *Is there a photo in this folder that already looks the way you like, and one that bothers you?*
 
 ## Round 2: how we work
 
