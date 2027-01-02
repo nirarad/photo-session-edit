@@ -113,6 +113,8 @@ try {
   [void](& "$s\edit-mask.ps1" -Mask "$t\mask\base.png" -Out "$t\mask\A one.png" -Add '0.7,0.5 0.9,0.5 0.9,0.9 0.7,0.9'); Test-That 'adding to a mask' ([MaskTools]::Describe("$t\mask\A one.png").Count -eq 3)
   $fx = '{"photos":{"A one":{"groundLine":[[0,0.75],[1,0.75]],"light":{"minimum":0.2,"pools":[{"x":0.7,"y":0.2,"rx":0.2,"ry":0.4}]},"haze":{"amount":0.8},"beams":[{"x":0.8,"y":-0.1,"angle":-20}]}}}'; [IO.File]::WriteAllText("$t\fx.json", $fx)
   $e = & "$s\apply-effects.ps1" -Edits "$t\src" -Masks "$t\mask" -Settings "$t\fx.json" -Out "$t\fx"; Test-That 'effects leave the protected area alone' ("$e" -match 'protected area unchanged') "$e"
+  Import-Tool JpegTools; $im = [Drawing.Image]::FromFile("$t\src\A one.jpg"); $im.Save("$t\same.png", [Drawing.Imaging.ImageFormat]::Png); $im.Dispose(); $z = [JpegTools]::Save("$t\same.png", "$t\src\A one.jpg", "$t\same.jpg")
+  $d = [CheckTools]::Difference("$t\src\A one.jpg", "$t\same.jpg", [NullString]::Value, $true, 10); Test-That 'saving again keeps color edges of a 4:2:0 JPEG' ($z -match 'sampling 22' -and $d[2] -lt 0.05) "$z, $d"
   $u = & "$s\check-untouched.ps1" -Before "$t\src\A one.jpg" -After "$t\fx\A one.jpg" -Mask "$t\mask\A one.png" -OutsideMask; Test-That 'effects change the background' ($u -like 'CHANGED*')
 
   'Delivery'
