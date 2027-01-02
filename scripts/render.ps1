@@ -62,7 +62,6 @@ if ($cfg.base) { Test-Names $cfg.base $globalNames @('lutStrength', 'note') 'bas
 function Get-MaskFault($m) {
   # A wrong shape would be skipped or misplaced without a word, so it is found before Photoshop starts.
   $number = { param($v, $low, $high) $v -isnot [string] -and $v -isnot [array] -and $v -isnot [bool] -and $null -ne $v -and [double]$v -ge $low -and [double]$v -le $high }
-  if (-not $m.name) { 'has no name' }
   if ($m.type -eq 'linear') { foreach ($k in 'from', 'to') { if (@($m.$k).Count -ne 2 -or @($m.$k | Where-Object { & $number $_ -1 2 }).Count -ne 2) { "$k must be two fractions of the photo, like [0.5, 0]" } } }
   elseif ($m.type -and $m.type -ne 'ellipse') { "type '$($m.type)' is not known. Leave it out for an ellipse, or write linear" }
   else {
