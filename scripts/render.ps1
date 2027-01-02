@@ -21,6 +21,8 @@ if ($Out.TrimEnd('\') -eq $Source.TrimEnd('\')) { throw 'Out must not be the fol
 $rawDir = New-Folder (Join-Path $Out 'raw')
 if ($Lut) { $Lut = (Resolve-Path -LiteralPath $Lut).ProviderPath; Import-Tool LutTools }
 $cfg = Read-Json $Settings
+# Without this check an empty or wrong file would render every photo unedited and look like a success.
+if (-not $cfg -or -not ($cfg.PSObject.Properties['base'] -or $cfg.PSObject.Properties['photos'])) { throw "No settings in ${Settings}: it needs 'base' or 'photos'. For a neutral render use {""base"":{}}." }
 $files = @(Get-SourcePhoto $Source $Only)
 if ($cfg.photos) {
   $known = @(Get-SourcePhoto $Source | ForEach-Object BaseName)

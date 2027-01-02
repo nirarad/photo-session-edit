@@ -20,15 +20,18 @@ public static class CheckTools {
     }
   }
 
-  // mean lightness 0-100, contrast (spread of lightness), mean color strength, percent blown, percent crushed, warm minus cool
+  // mean lightness 0-100, contrast (spread of lightness), mean color strength, percent blown, percent crushed, warm minus cool,
+  // then for comparing with the original: middle tone 0-255, bright tone 0-255 (97% of the picture is darker), percent near white
   public static double[] Stats(string file) {
-    int w, h; var p = Pixels(file, 700, out w, out h); int n = w * h; double s = 0, s2 = 0, c = 0, wm = 0; int hi = 0, lo = 0;
+    int w, h; var p = Pixels(file, 700, out w, out h); int n = w * h; double s = 0, s2 = 0, c = 0, wm = 0; int hi = 0, lo = 0, nearWhite = 0; var tones = new int[256];
     for (int i = 0; i < p.Length; i += 3) {
       double b = p[i], g = p[i + 1], r = p[i + 2], l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 2.55; s += l; s2 += l * l; c += (Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b))) / 2.55; wm += (r - b) / 2.55;
+      tones[Math.Min(255, (int)(l * 2.55 + 0.5))]++; if (r >= 247 && g >= 247 && b >= 247) nearWhite++;
       if (r >= 254 && g >= 254 && b >= 254) hi++; if (r <= 2 && g <= 2 && b <= 2) lo++;
     }
-    s /= n; return new[] { s, Math.Sqrt(Math.Max(0, s2 / n - s * s)), c / n, 100.0 * hi / n, 100.0 * lo / n, wm / n };
+    s /= n; return new[] { s, Math.Sqrt(Math.Max(0, s2 / n - s * s)), c / n, 100.0 * hi / n, 100.0 * lo / n, wm / n, Tone(tones, n, 0.5), Tone(tones, n, 0.97), 100.0 * nearWhite / n };
   }
+  static double Tone(int[] tones, int n, double share) { long c = 0; for (int i = 0; i < 256; i++) { c += tones[i]; if (c >= share * n) return i; } return 255; }
 
   // Difference inside the white (inside = true) or black part of a mask: average, largest, percent of pixels over "limit".
   public static double[] Difference(string before, string after, string mask, bool inside, int limit) {
