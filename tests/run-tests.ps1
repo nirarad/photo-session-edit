@@ -114,8 +114,8 @@ try {
   Remove-Item "$t\new.json"; $e = & $ch 'B,,Exposure2012,add,0.1', 'B,,exposure2012,add,0.1', 'B,Hat,Exposure2012,add,0.1', 'C,,Exposure2012,add,0.1', 'B,,Contrast2012,add,99', 'B,,Temperature,add,100', 'B,,Exposure2012,more,1', 'B,,Exposure2012,add,x'
   Test-That 'every wrong row is named and nothing is written' (@($e -split "`n" | Where-Object { $_ -match '^line [3-9]' }).Count -eq 7 -and -not (Test-Path "$t\new.json")) $e
   Copy-Item "$t\old.json" "$t\same.json"; [IO.File]::WriteAllLines("$t\ch.csv", [string[]]('Photo,Setting,Action,Value', 'B,Exposure2012,set,1')); [void](& "$s\edit-settings.ps1" -Settings "$t\same.json" -Changes "$t\ch.csv" -Out "$t\same.json"); Test-That 'a file can be changed in place' ((Get-Content "$t\same.json" -Raw | ConvertFrom-Json).photos.B.Exposure2012 -eq 1)
-  $e = & $try '{"photos":{"B":{"masks":[{"name":"m1","cx":[0.5,0.5],"cy":300,"rx":0.1,"ry":0,"Exposure2012":1},{"name":"m2","type":"linear","from":[0.5,0],"to":0.4,"Exposure2012":1},{"name":"m3","type":"sky","Exposure2012":"1"}]}}}' @{}
-  Test-That 'all wrong masks are named at once' (@('m1.: cx', 'm1.: cy', 'm1.: ry', 'm2.: to', "m3.: type", 'm3.: Exposure2012' | Where-Object { $e -notmatch $_ }).Count -eq 0 -and $e -notmatch 'm1.: rx|m2.: from') $e
+  $e = & $try '{"photos":{"B":{"masks":[{"name":"m1","cx":[0.5,0.5],"cy":300,"rx":0.1,"ry":0,"Exposure2012":1},{"name":"m2","type":"linear","from":[0.5,0],"to":0.4,"Exposure2012":1},{"name":"m3","type":"sky","Exposure2012":"1x","Highlights2012":"-12"}]}}}' @{}
+  Test-That 'all wrong masks are named at once' (@('m1.: cx', 'm1.: cy', 'm1.: ry', 'm2.: to', "m3.: type", 'm3.: Exposure2012' | Where-Object { $e -notmatch $_ }).Count -eq 0 -and $e -notmatch 'm1.: rx|m2.: from|Highlights') $e
 
   'Faces and turns'
   $z = New-Object Drawing.Bitmap 600, 400; $z.Save("$t\spot\noface.png"); $z.Dispose(); $o = "$(& "$s\find-faces.ps1" -Folder "$t\spot" -Only noface -OutFile "$t\faces\none.csv")"; Test-That 'photos without a face are named' ($o -match '0 faces in 0 of 1' -and $o -match 'noface') $o

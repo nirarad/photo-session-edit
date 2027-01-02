@@ -68,7 +68,8 @@ function Get-MaskFault($m) {
     foreach ($k in 'cx', 'cy') { if (-not (& $number $m.$k -0.5 1.5)) { "$k must be one fraction of the photo, like 0.5" } }
     foreach ($k in 'rx', 'ry') { if (-not (& $number $m.$k 0.001 2)) { "$k must be one fraction of the photo above 0, like 0.1" } }
   }
-  foreach ($p in $m.PSObject.Properties) { if ($p.Name -cmatch '^[A-Z]' -and -not (& $number $p.Value -1000 1000)) { "$($p.Name) must be a number" } }
+  foreach ($p in $m.PSObject.Properties) { $v = $p.Value; $x = 0.0; if ($v -is [string] -and [double]::TryParse($v, [Globalization.NumberStyles]::Float, $Inv, [ref]$x)) { $v = $x }   # "-12" in quotes is fine
+    if ($p.Name -cmatch '^[A-Z]' -and -not (& $number $v -1000 1000)) { "$($p.Name) must be a number" } }
 }
 $maskNames = @(); $faults = @()
 foreach ($f in $files) {
