@@ -111,6 +111,7 @@ try {
 
   [void](& "$s\contact-sheet.ps1" -Folders "$t\src" -OutFile "$t\gray.jpg" -View Gray); [void](& "$s\contact-sheet.ps1" -Folders "$t\src" -OutFile "$t\color.jpg"); [void](& "$s\contact-sheet.ps1" -Folders "$t\src" -OutFile "$t\blur.jpg" -View Blur)
   $gray = [CheckTools]::Stats("$t\gray.jpg"); $col = [CheckTools]::Stats("$t\color.jpg"); $blur = [CheckTools]::Stats("$t\blur.jpg"); Test-That 'the gray view has no color and the same brightness' ($gray[2] -lt 1.5 -and $col[2] -gt 10 -and [Math]::Abs($gray[0] - $col[0]) -lt 2) "color $($gray[2]) / $($col[2]), light $($gray[0]) / $($col[0])"
+  New-Scene "$t\spot\camera.jpg" 4200 2800 0 (60, 90, 200); $k = @('Gray', 'Blur' | ForEach-Object { $im = Convert-View (Open-Upright "$t\spot\camera.jpg") $_; "$($im.Width)x$($im.Height)"; $im.Dispose() }); Test-That 'views of a camera-size photo keep their size' (@($k | Where-Object { $_ -match '^1(399|400)x93[34]$' }).Count -eq 2) "$k"
   Test-That 'the blurred view keeps light and color' ([Math]::Abs($blur[0] - $col[0]) -lt 2 -and [Math]::Abs($blur[2] - $col[2]) -lt 4) "light $($blur[0]) / $($col[0]), color $($blur[2]) / $($col[2])"
   Test-Throw 'a mistyped photo name is refused' { & "$s\contact-sheet.ps1" -Folders "$t\src" -OutFile "$t\x.jpg" -Only 'B', 'TYPO' }
   [void](& "$s\contact-sheet.ps1" -Folders "$t\src\B.jpg", "$t\ref\r.jpg" -Labels 'edit', 'reference' -OutFile "$t\new folder\row.jpg"); Test-That 'pictures with different names in one row, in a new folder' (Test-Path "$t\new folder\row.jpg")
