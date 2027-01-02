@@ -23,7 +23,7 @@ Ask in two short rounds. Skip what is already known, and put your recommended ch
    - Thorough: also a close check of every photo. For print, clients or portfolios
 8. **Where should the finished photos go?** Default: a folder `edits` inside the photos folder, with the same file names. It must not be the folder with the originals. If the user wants that folder, explain that the names would collide, and suggest a subfolder.
 
-End with one line: *Light effects, haze and Photoshop generative tools exist too, but I only use them if you ask.* Do not ask about them and do not suggest them for specific photos.
+End with one line: *Layered PSD files, light effects, haze and Photoshop generative tools exist too, but I only use them if you ask.* Do not ask about them and do not suggest them for specific photos.
 
 ## Follow-up only if needed
 

@@ -1,6 +1,6 @@
 ---
 name: photo-session-edit
-description: Edits a whole photo session through Adobe Camera Raw and Photoshop, from RAW or JPEG files. Asks for the photos, references and direction, extracts a LUT from the references, gets approval on a few pilot photos, then edits the full set with independent review. Covers color, skin tone, light balance, levelling and cropping for portraits, landscapes, or people in landscapes and cities. Use when the user wants photos edited, graded, matched to reference pictures, straightened, cropped or finished as a set. Light effects and Photoshop generative fill only on explicit request.
+description: Edits a whole photo session through Adobe Camera Raw and Photoshop, from RAW or JPEG files. Asks for the photos, references and direction, extracts a LUT from the references, gets approval on a few pilot photos, then edits the full set with independent review. Covers color, skin tone, light balance, levelling and cropping for portraits, landscapes, or people in landscapes and cities. Use when the user wants photos edited, graded, matched to reference pictures, straightened, cropped or finished as a set. Layered PSD files, light effects and Photoshop generative fill only on explicit request.
 license: MIT
 compatibility: Windows with Windows PowerShell 5.1 and any recent Adobe Photoshop with Camera Raw. Needs an AI agent that can run local commands and look at images.
 ---
@@ -31,14 +31,14 @@ Run in **Windows PowerShell 5.1** (`powershell.exe`, not `pwsh`). In each new sh
 |---|---|
 | `check-setup.ps1 [-Photos] [-References]` | Photoshop versions, photo count, time estimate |
 | `extract-previews.ps1 -Source -Out` | The camera's own pictures in seconds, without Photoshop |
-| `render.ps1 -Source -Settings -Out [-Only A,B] [-Lut] [-Neutral] [-MaxSize 2000] [-NoMasks] [-Resume] [-Photoshop 2025]` | Renders photos. 5 to 10 seconds each at full size |
+| `render.ps1 -Source -Settings -Out [-Only A,B] [-Lut] [-Neutral] [-MaxSize 2000] [-NoMasks] [-SkipMask Face,Sky] [-Resume] [-Photoshop 2025]` | Renders photos. 5 to 10 seconds each at full size. `-Psd` only on request, see Extras |
 | `extract-lut.ps1 -SourceRenders -References -OutCube [-Only] [-Exclude] [-ColorStrength] [-ToneStrength] [-PreviewDir] [-Skin]` | Builds and checks the LUT |
 | `select-subject.ps1 -Images -Out [-What Sky] [-Only]` | Photoshop subject or sky mask, with boxes |
-| `measure-level.ps1 -Folder`, `measure-skin.ps1 -Folder -Regions` | Tilt, and skin color per person |
+| `measure-level.ps1 -Folder`, `measure-skin.ps1 -Folder -Regions [-Before]` | Tilt, and skin color per person, with the change against the original |
 | `check-photos.ps1 -Edits -Before <originals> [-OutFile check.csv]` | Measures the whole set against the originals and names photos to look at |
-| `contact-sheet.ps1 -Folders A,B -OutFile`, `zoom.ps1 -Folders -Regions -OutFile [-Actual]`, `halo-map.ps1 -Plain -Masked -Regions -OutFile` | Review pictures |
-| `check-untouched.ps1 -Before -After [-Mask] [-OutsideMask]` | Proves that an area did not change |
-| `publish.ps1 -From -To [-Only] [-Settings] [-Lut]` | Safe delivery |
+| `contact-sheet.ps1 -Folders A,B -OutFile [-View Gray\|Blur]`, `zoom.ps1 -Folders -Regions -OutFile [-Actual]`, `halo-map.ps1 -Plain -Masked -Regions -OutFile` | Review pictures |
+| `check-untouched.ps1 -Before -After [-Allow <boxes>] [-Mask] [-OutsideMask]` | Proves that nothing changed outside the boxes you allow, or inside a mask |
+| `publish.ps1 -From -To [-Only] [-Settings] [-Lut] [-Psd]` | Safe delivery |
 | `edit-mask.ps1`, `apply-effects.ps1`, `generative-fill.ps1` | Only for requested extras |
 
 Photoshop: the newest installed version is used. If another version is already open, that one is used, because two cannot run together. Never close the user's Photoshop. Run one render at a time.
@@ -69,8 +69,8 @@ No references? Skip the LUT, and build the look with `base` settings from the de
 
 1. `select-subject.ps1` on the neutral renders. Look at the overlay. Use its boxes for `keep`, crops and mask positions, and correct them where it missed hands or objects.
 2. Decide the main subject or subjects, then write `settings.json` ([settings.md](references/settings.md)). Order: white balance on neutrals, whites and blacks, overall exposure and contrast, LUT, faces and skin in masks, level, crop (see "Order of work" in [subjects-and-skin.md](references/subjects-and-skin.md), and [level-and-crop.md](references/level-and-crop.md)).
-3. Render small (`-MaxSize 2000`) until it is right, then once at full size.
-4. Check at 100% with `zoom.ps1 -Actual` on the full-size render: every face, hands, all four edges. With masks, also `halo-map.ps1`.
+3. Render small (`-MaxSize 2000`) until it is right, then once at full size. **At most three small renders for one fault.** Try two or three strengths of a mask (`amount`) or LUT (`lutStrength`) in separate folders and compare them on one sheet, instead of one small step after another. If the fault is still there, show the user the best two versions and say what is left.
+4. Check at 100% with `zoom.ps1 -Actual` on the full-size render: every face, hands, all four edges. With masks, also `halo-map.ps1`. Then look at `contact-sheet.ps1 -View Gray` and `-View Blur` beside the original, see "Audit an edit" in [review.md](references/review.md).
 5. **Review gate 2**: the pilot.
 
 ### 5. Get the user's approval
@@ -84,7 +84,7 @@ Show the camera picture, the edit and the closest reference side by side: `conta
 
 1. Plan per photo from the contact sheets: subject, exposure, skin, level, crop. Group photos with the same light and give each group the same base. Fix one group member first, then copy the values.
 2. Render all neutral (`-MaxSize 2000`) if not done, for masks, level and boxes. Then render the set in the background. After an interruption, use `-Resume`.
-3. `check-photos.ps1 -Edits <work>\full -Before <work>\camera -OutFile <work>\check.csv`. For JPEG sources, `-Before` can be the photos folder itself. If it says `WHOLE SET`, the recipe is wrong and not single photos: fix the shared settings first. Then make contact sheets of the whole set with the original beside each edit, **including the approved pilots**, so consistency is visible.
+3. `check-photos.ps1 -Edits <work>\full -Before <work>\camera -OutFile <work>\check.csv`. For JPEG sources, `-Before` can be the photos folder itself. If it says `WHOLE SET`, the recipe is wrong and not single photos: fix the shared settings first. Then make contact sheets of the whole set with the original beside each edit, **including the approved pilots**, so consistency is visible. Then one small overview with `-View Blur -Cell 160 -PerSheet 40`: a photo that falls out of the set shows there first, and small cells are enough for blurred pictures.
 4. Look at every photo once, and at 100% (`zoom.ps1 -Actual`) on faces, on flagged photos and on every masked area.
 5. **Review gate 3**, fix, and look again only at what changed.
 
@@ -100,7 +100,7 @@ Run the check from step 6.3 on the final files if anything changed since. `publi
   3. Take 4 to 6 new pilots: the bad ones, plus the hardest light in the set. Edit only those, run `check-photos.ps1` and one independent review, and show them beside the originals.
   4. Render the full set only after a yes. After a second rejection, show two clearly different versions of the same pilots.
 - **The user names a few faulty photos as examples**: find the cause, then look for it in the whole set.
-- **Change only the named photos and the named thing.** Then check whether other photos have the same problem. Fix those the same way if it is clearly the same fault, and say which. Ask if it is a matter of taste.
+- **Change only the named photos and the named thing.** If it is one place in the photo, and crop and level stay the same, prove it: `check-untouched.ps1 -Before <last version> -After <new version> -Allow 'left,top,right,bottom'`, with a box around the place and the soft edge of its mask (an ellipse reaches about 1.4 times its `rx` and `ry`), as fractions of the finished picture. Both files must have the same size and come from `render.ps1`. `CHANGED` means the fix reached further than the user asked, and the strongest place is named: make the fix smaller before you show it. Then check whether other photos have the same problem. Fix those the same way if it is clearly the same fault, and say which. Ask if it is a matter of taste.
 - **"The earlier one was better"**: bring back that exact version first, then make a smaller change from there.
 - **Too weak, then too strong**: go to the middle. Never answer a "bit" with a big step.
 - **Several versions of one photo exist** (for example with and without an effect): fix all of them.
@@ -109,6 +109,7 @@ Run the check from step 6.3 on the final files if anything changed since. `publi
 
 ## Extras, only when the user asks
 
+- **Layered PSD**: never by default, and never your own suggestion for a photo. When the user asks, render the finished photos with `render.ps1 -Psd` at full size and deliver with `publish.ps1 -Psd`. Only for the photos they named, or for all if they said all. See "PSD files" in [settings.md](references/settings.md).
 - Uneven background light, haze, light beams: [references/effects.md](references/effects.md). Always on copies, pilot first.
 - Generative fill or canvas extension: [references/generative.md](references/generative.md). Not part of the questionnaire's recommendations, and never your own idea.
 

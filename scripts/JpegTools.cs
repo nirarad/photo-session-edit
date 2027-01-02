@@ -22,16 +22,19 @@ public static class JpegTools {
 
  public static string Save(string pix,string orig,string dst){
   if(!(orig.EndsWith(".jpg",StringComparison.OrdinalIgnoreCase)||orig.EndsWith(".jpeg",StringComparison.OrdinalIgnoreCase))) throw new Exception("The original must be a JPEG: "+orig);
-  byte[] f=File.ReadAllBytes(orig); var segs=new List<byte[]>(); var q=new int[4][]; int[] tq={0,1,1}; int p=2; string info="";
+  byte[] f=File.ReadAllBytes(orig); var segs=new List<byte[]>(); var q=new int[4][]; int[] tq={0,1,1}; int p=2; string info=""; bool sub=false;
   while(true){ if(f[p]!=255) throw new Exception("marker"); int m=f[p+1], L=(f[p+2]<<8)+f[p+3];
    if(m==0xDA) break;
    if(m==0xDB){ int o=p+4; while(o<p+2+L){ int pq=f[o]>>4,id=f[o]&15; o++; q[id]=new int[64]; for(int i=0;i<64;i++){ q[id][i]=pq==0?f[o++]:(f[o++]<<8)+f[o++]; } } }
-   else if(m==0xC0||m==0xC2||m==0xC1){ for(int i=0;i<3;i++) tq[i]=f[p+12+3*i]; info+="orig sampling "+f[p+11].ToString("x"); }
+   else if(m==0xC0||m==0xC2||m==0xC1){ for(int i=0;i<3;i++) tq[i]=f[p+12+3*i]; sub=f[p+11]!=f[p+14]; info+="orig sampling "+f[p+11].ToString("x"); }
    else if(m>=0xE0&&m<=0xEF&&m!=0xED||m==0xFE){ var sg=new byte[L+2]; Array.Copy(f,p,sg,0,L+2);
      if(m==0xE1&&sg[4]=='E'&&sg[5]=='x'){ bool le=sg[10]=='I'; int t=10; Func<int,int,int> rd=(at,n)=>{int v=0; for(int i=0;i<n;i++) v|=sg[at+i]<<(8*(le?i:n-1-i)); return v;}; int i0=t+rd(t+4,4), cnt=rd(i0,2), nx=i0+2+12*cnt; for(int i=0;i<4;i++) sg[nx+i]=0; }
      segs.Add(sg); }
    p+=2+L; }
-  if(q[tq[0]]==null||q[tq[1]]==null) throw new Exception("Unsupported JPEG: "+orig); Bitmap b0=new Bitmap(pix); int w=b0.Width,h=b0.Height; byte[] A; int st; using(b0) using(var b=b0.Clone(new Rectangle(0,0,w,h),PixelFormat.Format24bppRgb)){ var d=b.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb); st=d.Stride; A=new byte[st*h]; Marshal.Copy(d.Scan0,A,0,A.Length); b.UnlockBits(d); }
+  if(q[tq[0]]==null||q[tq[1]]==null||q[tq[2]]==null) throw new Exception("Unsupported JPEG: "+orig);
+  // Originals with reduced color resolution (4:2:0, most phones) have coarse color tables. At full resolution those would smear color edges in areas nobody changed, so the color tables get finer.
+  if(sub){ Func<int[],int[]> fine=t=>Array.ConvertAll(t,v=>Math.Max(1,v/3)); q=new[]{q[tq[0]],fine(q[tq[1]]),fine(q[tq[2]]),null}; tq=new[]{0,1,2}; }
+  Bitmap b0=new Bitmap(pix); int w=b0.Width,h=b0.Height; byte[] A; int st; using(b0) using(var b=b0.Clone(new Rectangle(0,0,w,h),PixelFormat.Format24bppRgb)){ var d=b.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb); st=d.Stride; A=new byte[st*h]; Marshal.Copy(d.Scan0,A,0,A.Length); b.UnlockBits(d); }
   int bw=(w+7)/8,bh=(h+7)/8; var C=new short[bh][];
   var ct=new double[8,8]; for(int u=0;u<8;u++) for(int x=0;x<8;x++) ct[u,x]=(u==0?Math.Sqrt(.125):.5)*Math.Cos((2*x+1)*u*Math.PI/16);
   Parallel.For(0,bh,by=>{ var R=new short[bw*192]; var s=new double[3,64]; var t=new double[64];

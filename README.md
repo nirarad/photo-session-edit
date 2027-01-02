@@ -8,7 +8,7 @@ A skill that lets an AI agent edit a whole photo session in Adobe Camera Raw and
 4. It edits the rest, with an independent reviewer looking for faults.
 5. It delivers copies. Your originals are never changed.
 
-For portraits, landscapes, and people in landscapes or cities. It handles color, natural skin tone, light balance between people, straightening and safe cropping. Background light, haze, light beams and Photoshop generative fill are available, but only if you ask for them.
+For portraits, landscapes, and people in landscapes or cities. It handles color, natural skin tone, light balance between people, straightening and safe cropping. Layered PSD files, background light, haze, light beams and Photoshop generative fill are available, but only if you ask for them.
 
 ## What you need
 
@@ -44,11 +44,11 @@ Tell your agent: *Edit my photo session.* It will ask the rest.
 
 ## Good to know
 
-- **Formats**: RAW files that your Camera Raw version supports, plus DNG, JPEG and TIFF. Results are full-size sRGB JPEGs.
+- **Formats**: RAW files that your Camera Raw version supports, plus DNG, JPEG and TIFF. Results are full-size sRGB JPEGs. Ask for PSD if you also want layered 16-bit files.
 - **Time**: about 5 to 10 seconds per photo for rendering, plus the agent's work.
 - **Privacy**: editing runs on your computer. Your AI agent sees the pictures it looks at, under its provider's terms. Generative fill sends a photo to Adobe.
 - **Tested**: stage portraits from Fujifilm RAW files, JPEG, and drawn test pictures, with Photoshop 2025. Landscapes, other camera makers' RAW files and DNG are supported but have not been tested on real sessions yet. The generative fill script was tested without sending a photo to Adobe. Reports are welcome.
-- Each edit keeps its settings file, LUT and RAW copies with adjustable masks, so you can continue by hand in Camera Raw.
+- Each edit keeps its settings file, LUT and RAW copies with adjustable masks, so you can continue by hand in Camera Raw, or in Photoshop if you ask for PSD files.
 
 ## What is inside
 
