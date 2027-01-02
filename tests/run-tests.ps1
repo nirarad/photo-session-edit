@@ -104,6 +104,36 @@ try {
   Test-That 'a mask amount over 1 is refused' ((& $try $mask.Replace('AMOUNT', '1.5') @{}) -match 'amount must be'); Test-That 'an unknown mask cannot be skipped' ((& $try $mask.Replace('AMOUNT', '1') @{ SkipMask = 'hed' }) -match 'No mask has this name')
   Test-That 'a LUT strength that is no fraction is refused' ((& $try '{"base":{"lutStrength":60}}' @{}) -match 'lutStrength must be' -and (& $try '{"photos":{"B":{"lutStrength":"half"}}}' @{}) -match 'lutStrength must be')
 
+  'Settings table'
+  $sj = '{"base":{"Shadows2012":12,"note":"a"},"photos":{"B":{"Contrast2012":5,"crop":[0.02,0.02,0.98,0.98],"keep":[[0.1,0.1,0.9,0.9]],"masks":[{"name":"Face","cx":0.5,"cy":0.5,"rx":0.1,"ry":0.1,"Exposure2012":0.5}]}}}'; [IO.File]::WriteAllText("$t\old.json", $sj)
+  $ch = { param([string[]]$lines) [IO.File]::WriteAllLines("$t\ch.csv", [string[]](@('Photo,Mask,Setting,Action,Value') + $lines)); $e = ''; try { [void](& "$s\edit-settings.ps1" -Settings "$t\old.json" -Changes "$t\ch.csv" -Out "$t\new.json" -Source "$t\src") } catch { $e = "$_" }; $e }
+  $e = & $ch 'base,,Highlights2012,set,-20', 'B,,Shadows2012,add,-4', 'B,Face,amount,set,0.5', 'B,Face,Exposure2012,add,-0.2', 'A one,,Exposure2012,add,0.3'; $v = if (-not $e) { Get-Content "$t\new.json" -Raw | ConvertFrom-Json }
+  Test-That 'changes are applied' ($v.base.Highlights2012 -eq -20 -and $v.photos.B.Shadows2012 -eq 8 -and $v.photos.B.masks[0].amount -eq 0.5 -and $v.photos.B.masks[0].Exposure2012 -eq 0.3 -and $v.photos.'A one'.Exposure2012 -eq 0.3) $e
+  Test-That 'and everything else stays' ($v.base.Shadows2012 -eq 12 -and $v.base.note -eq 'a' -and "$($v.photos.B.crop)" -eq '0.02 0.02 0.98 0.98' -and $v.photos.B.keep.Count -eq 1 -and $v.photos.B.keep[0].Count -eq 4 -and $v.photos.B.masks.Count -eq 1)
+  Test-That 'whole numbers stay whole' ((Get-Content "$t\new.json" -Raw) -match '"Shadows2012":\s+8[,\s]')
+  Remove-Item "$t\new.json"; $e = & $ch 'B,,Exposure2012,add,0.1', 'B,,exposure2012,add,0.1', 'B,Hat,Exposure2012,add,0.1', 'C,,Exposure2012,add,0.1', 'B,,Contrast2012,add,99', 'B,,Temperature,add,100', 'B,,Exposure2012,more,1', 'B,,Exposure2012,add,x'
+  Test-That 'every wrong row is named and nothing is written' (@($e -split "`n" | Where-Object { $_ -match '^line [3-9]' }).Count -eq 7 -and -not (Test-Path "$t\new.json")) $e
+  Copy-Item "$t\old.json" "$t\same.json"; [IO.File]::WriteAllLines("$t\ch.csv", [string[]]('Photo,Setting,Action,Value', 'B,Exposure2012,set,1')); [void](& "$s\edit-settings.ps1" -Settings "$t\same.json" -Changes "$t\ch.csv" -Out "$t\same.json"); Test-That 'a file can be changed in place' ((Get-Content "$t\same.json" -Raw | ConvertFrom-Json).photos.B.Exposure2012 -eq 1)
+  $e = & $try '{"photos":{"B":{"masks":[{"name":"m1","cx":[0.5,0.5],"cy":300,"rx":0.1,"ry":0,"Exposure2012":1},{"name":"m2","type":"linear","from":[0.5,0],"to":0.4,"Exposure2012":1},{"name":"m3","type":"sky","Exposure2012":"1x","Highlights2012":"-12"}]}}}' @{}
+  Test-That 'all wrong masks are named at once' (@('m1.: cx', 'm1.: cy', 'm1.: ry', 'm2.: to', "m3.: type", 'm3.: Exposure2012' | Where-Object { $e -notmatch $_ }).Count -eq 0 -and $e -notmatch 'm1.: rx|m2.: from|Highlights') $e
+
+  'Faces and turns'
+  $z = New-Object Drawing.Bitmap 600, 400; $z.Save("$t\spot\noface.png"); $z.Dispose(); $o = "$(& "$s\find-faces.ps1" -Folder "$t\spot" -Only noface -OutFile "$t\faces\none.csv")"; Test-That 'photos without a face are named' ($o -match '0 faces in 0 of 1' -and $o -match 'noface') $o
+  # A drawn face at camera size, 2400 pixels wide.
+  $z = New-Object Drawing.Bitmap 2400, 1600; $g = [Drawing.Graphics]::FromImage($z); $g.SmoothingMode = 'AntiAlias'; $g.Clear([Drawing.Color]::FromArgb(150, 160, 170)); $oval = { param($c, $x, $y, $w, $h) $q = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb($c[0], $c[1], $c[2])); $g.FillEllipse($q, $x, $y, $w, $h); $q.Dispose() }
+  & $oval (70, 50, 40) 880 300 640 820; & $oval (222, 176, 150) 930 420 540 740
+  foreach ($x in 1075, 1325) { & $oval (150, 105, 85) ($x - 85) 690 170 90; & $oval (245, 245, 245) ($x - 60) 710 120 52; & $oval (30, 20, 20) ($x - 26) 708 52 56; & $oval (60, 40, 30) ($x - 90) 650 180 24 }
+  & $oval (196, 146, 120) 1145 760 110 180; & $oval (110, 60, 50) 1150 900 36 22; & $oval (110, 60, 50) 1214 900 36 22; & $oval (150, 60, 60) 1095 985 210 60; $g.Dispose()
+  New-Item -ItemType Directory "$t\face" | Out-Null; $z.Save("$t\face\drawn.jpg", [Drawing.Imaging.ImageFormat]::Jpeg); $z.Dispose(); $o = "$(& "$s\find-faces.ps1" -Folder "$t\face" -OutFile "$t\faces\f.csv")"; $k = @(Import-Csv "$t\faces\f.csv"); $q = if ($k) { [double[]]$k[0].Box.Split(',') }
+  Test-That 'a face is found in a large photo' ($k.Count -eq 1 -and $q[0] -lt 0.45 -and $q[2] -gt 0.55 -and (Test-Path "$t\faces\f.jpg")) "$o $q"
+  [IO.File]::WriteAllLines("$t\faces.csv", [string[]]('"Photo","Face","Box","Skin","Width"', '"A one","1","0.35,0.2,0.45,0.44","0.37,0.25,0.43,0.38","0.1"')); $o = "$(& "$s\measure-skin.ps1" -Folder "$t\lutprev" -Before "$t\src" -Faces "$t\faces.csv" -OutFile "$t\skin.csv" -WarningAction SilentlyContinue)"
+  Test-That 'skin is measured from a face table' ($o -match '1 faces measured' -and @(Import-Csv "$t\skin.csv").Count -eq 1) $o
+  . "$s\photoshop.ps1"
+  $other = Start-Job { $m = New-Object Threading.Mutex $false, 'Local\photo-session-edit-photoshop'; [void]$m.WaitOne(); 'held'; Start-Sleep 4; $m.ReleaseMutex() }
+  while (-not (Receive-Job $other -Keep) -and $other.State -in 'NotStarted', 'Running') { Start-Sleep -Milliseconds 100 }
+  $e = ''; try { Lock-Photoshop 0.005 3>$null } catch { $e = "$_" }; Test-That 'a second session does not disturb the first' ($e -match 'still using Photoshop') $e
+  $e = ''; try { Lock-Photoshop 1 3>$null } catch { $e = "$_" }; Test-That 'and gets its turn afterwards' (-not $e) $e; Unlock-Photoshop; Remove-Job $other -Force
+
   'Review pictures'
   [void](& "$s\contact-sheet.ps1" -Folders "$t\src", "$t\lutprev" -OutFile "$t\sheet.jpg"); [void](& "$s\zoom.ps1" -Folders "$t\src", "$t\lutprev" -Regions 'A one:0.3,0.1,0.5,0.5' -OutFile "$t\zoom.jpg")
   [void](& "$s\halo-map.ps1" -Plain "$t\src" -Masked "$t\src" -Regions 'B:0,0,1,1' -OutFile "$t\halo.jpg"); Test-That 'sheets are written' ((Test-Path "$t\sheet.jpg") -and (Test-Path "$t\zoom.jpg") -and (Test-Path "$t\halo.jpg"))

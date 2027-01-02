@@ -15,6 +15,10 @@
 | "Select Subject" is slow or poor | In Photoshop: Preferences > Image Processing > Select Subject. The cloud setting sends the picture to Adobe, so that is the user's choice |
 | No sky found | Photoshop sees none. Use a `linear` mask |
 | "No settings in ..." | The settings file is empty or has neither `base` nor `photos`. The script that wrote it probably failed. Write it again before you render |
+| "Another session is using Photoshop" | Wait, it continues by itself. After 30 minutes it stops: ask the user whether another session hangs |
+| "Wrong masks, nothing was rendered" | Each line names the photo, the mask and the field. Positions are single fractions, not pixels and not lists |
+| A render looks exactly like the original | Read the first line of the render: photos listed with "the shared ones only" have no settings of their own |
+| Your own PowerShell helper gives odd values | Names ignore case: `$R` and `$r` are one variable. `[Math]::Max(0, 0.3)` rounds to a whole number, write `0.0` |
 | Interrupted batch | Run the same `render.ps1` command with `-Resume` |
 | "No PSD that matches the finished photo" | The photo was rendered again without `-Psd`. Render it with `-Psd` once more |
 | "masks are missing" when publishing | The folder holds a test render made with `-NoMasks` or `-SkipMask`. Publish from the folder with the full render |

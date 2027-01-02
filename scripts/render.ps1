@@ -26,8 +26,11 @@ $cfg = Read-Json $Settings
 # Without this check an empty or wrong file would render every photo unedited and look like a success.
 if (-not $cfg -or -not ($cfg.PSObject.Properties['base'] -or $cfg.PSObject.Properties['photos'])) { throw "No settings in ${Settings}: it needs 'base' or 'photos'. For a neutral render use {""base"":{}}." }
 $files = @(Get-SourcePhoto $Source $Only)
+$summary = ''
 if ($cfg.photos) {
   $known = @(Get-SourcePhoto $Source | ForEach-Object BaseName)
+  $bare = @($files | Where-Object { -not $cfg.photos.PSObject.Properties[$_.BaseName] } | ForEach-Object BaseName)
+  $summary = ", $($files.Count - $bare.Count) with their own settings" + $(if ($bare) { ", $($bare.Count) with the shared ones only: $(($bare | Select-Object -First 10) -join ', ')$(if ($bare.Count -gt 10) { ' ...' })" })
   $cfg.photos.PSObject.Properties | Where-Object { $known -notcontains $_.Name } | ForEach-Object { Write-Warning "Settings for '$($_.Name)' match no photo." }
 }
 $lutHash = if ($Lut) { (Get-FileHash -LiteralPath $Lut).Hash } else { 'none' }
@@ -43,13 +46,9 @@ if ($Resume) {
 }
 
 # Camera Raw ignores names it does not know, so check them here.
-$colors = '(Red|Orange|Yellow|Green|Aqua|Blue|Purple|Magenta)'
-$globalNames = 'Exposure2012 Contrast2012 Highlights2012 Shadows2012 Whites2012 Blacks2012 Clarity2012 Texture Dehaze Vibrance Saturation WhiteBalance Temperature Tint IncrementalTemperature IncrementalTint Sharpness SharpenRadius SharpenDetail SharpenEdgeMasking LuminanceSmoothing LuminanceNoiseReductionDetail LuminanceNoiseReductionContrast ColorNoiseReduction ColorNoiseReductionDetail ColorNoiseReductionSmoothness ToneCurveName2012 ToneCurvePV2012 ToneCurvePV2012Red ToneCurvePV2012Green ToneCurvePV2012Blue ParametricShadows ParametricDarks ParametricLights ParametricHighlights ParametricShadowSplit ParametricMidtoneSplit ParametricHighlightSplit SplitToningShadowHue SplitToningShadowSaturation SplitToningHighlightHue SplitToningHighlightSaturation SplitToningBalance ColorGradeMidtoneHue ColorGradeMidtoneSat ColorGradeShadowLum ColorGradeMidtoneLum ColorGradeHighlightLum ColorGradeBlending ColorGradeGlobalHue ColorGradeGlobalSat ColorGradeGlobalLum LensProfileEnable LensProfileSetup AutoLateralCA LensManualDistortionAmount VignetteAmount VignetteMidpoint DefringePurpleAmount DefringePurpleHueLo DefringePurpleHueHi DefringeGreenAmount DefringeGreenHueLo DefringeGreenHueHi PerspectiveUpright PerspectiveVertical PerspectiveHorizontal PerspectiveRotate PerspectiveAspect PerspectiveScale PerspectiveX PerspectiveY PostCropVignetteAmount PostCropVignetteMidpoint PostCropVignetteFeather PostCropVignetteRoundness PostCropVignetteStyle PostCropVignetteHighlightContrast GrainAmount GrainSize GrainFrequency CameraProfile ConvertToGrayscale ShadowTint RedHue RedSaturation GreenHue GreenSaturation BlueHue BlueSaturation ProcessVersion Version'.Split(' ')
-$localNames = 'Exposure2012 Contrast2012 Highlights2012 Shadows2012 Whites2012 Blacks2012 Clarity2012 Dehaze Texture Saturation Temperature Tint Sharpness LuminanceNoise Moire Defringe'.Split(' ')
 function Test-Names($object, [string[]]$names, [string[]]$own, [string]$where) {
   foreach ($p in @($object.PSObject.Properties | ForEach-Object Name)) {
-    $family = $p -cmatch "^(Hue|Saturation|Luminance)Adjustment$colors`$|^GrayMixer$colors`$"
-    if ($names -ccontains $p -or $own -ccontains $p -or ($family -and $names -ccontains 'Vibrance')) { continue }
+    if ($own -ccontains $p -or (Test-SettingName $p $names)) { continue }
     $guess = @($names + $own | Where-Object { $_ -eq $p -or $_ -eq "${p}2012" })[0]
     if ($guess) { throw "${where}: '$p' should be '$guess'." }
     Write-Warning "${where}: '$p' is not a known setting. Camera Raw probably ignores it."
@@ -60,12 +59,25 @@ function Test-Fraction($object, [string]$name, [string]$where) {
   $v = $object.$name; if ($v -is [string] -or $v -is [array] -or $v -is [bool] -or [double]$v -lt 0 -or [double]$v -gt 1) { throw "${where}: $name must be a number from 0 to 1." }
 }
 if ($cfg.base) { Test-Names $cfg.base $globalNames @('lutStrength', 'note') 'base'; Test-Fraction $cfg.base 'lutStrength' 'base' }
-$maskNames = @()
+function Get-MaskFault($m) {
+  # A wrong shape would be skipped or misplaced without a word, so it is found before Photoshop starts.
+  $number = { param($v, $low, $high) $v -isnot [string] -and $v -isnot [array] -and $v -isnot [bool] -and $null -ne $v -and [double]$v -ge $low -and [double]$v -le $high }
+  if ($m.type -eq 'linear') { foreach ($k in 'from', 'to') { if (@($m.$k).Count -ne 2 -or @($m.$k | Where-Object { & $number $_ -1 2 }).Count -ne 2) { "$k must be two fractions of the photo, like [0.5, 0]" } } }
+  elseif ($m.type -and $m.type -ne 'ellipse') { "type '$($m.type)' is not known. Leave it out for an ellipse, or write linear" }
+  else {
+    foreach ($k in 'cx', 'cy') { if (-not (& $number $m.$k -0.5 1.5)) { "$k must be one fraction of the photo, like 0.5" } }
+    foreach ($k in 'rx', 'ry') { if (-not (& $number $m.$k 0.001 2)) { "$k must be one fraction of the photo above 0, like 0.1" } }
+  }
+  foreach ($p in $m.PSObject.Properties) { $v = $p.Value; $x = 0.0; if ($v -is [string] -and [double]::TryParse($v, [Globalization.NumberStyles]::Float, $Inv, [ref]$x)) { $v = $x }   # "-12" in quotes is fine
+    if ($p.Name -cmatch '^[A-Z]' -and -not (& $number $v -1000 1000)) { "$($p.Name) must be a number" } }
+}
+$maskNames = @(); $faults = @()
 foreach ($f in $files) {
   $own = if ($cfg.photos) { $cfg.photos.PSObject.Properties[$f.BaseName] }; if (-not $own) { continue }
   Test-Names $own.Value $globalNames @('crop', 'level', 'keep', 'masks', 'lutStrength', 'note') $f.BaseName; Test-Fraction $own.Value 'lutStrength' $f.BaseName
-  foreach ($m in $own.Value.masks) { $maskNames += [string]$m.name; Test-Fraction $m 'amount' "$($f.BaseName), mask '$($m.name)'"; Test-Names $m $localNames @('name', 'type', 'amount', 'cx', 'cy', 'rx', 'ry', 'feather', 'from', 'to', 'lumMin', 'lumMax', 'lumFeather', 'note') "$($f.BaseName), mask '$($m.name)'" }
+  foreach ($m in $own.Value.masks) { $faults += @(Get-MaskFault $m | ForEach-Object { "$($f.BaseName), mask '$($m.name)': $_" }); $maskNames += [string]$m.name; Test-Fraction $m 'amount' "$($f.BaseName), mask '$($m.name)'"; Test-Names $m $localNames @('name', 'type', 'amount', 'cx', 'cy', 'rx', 'ry', 'feather', 'from', 'to', 'lumMin', 'lumMax', 'lumFeather', 'note') "$($f.BaseName), mask '$($m.name)'" }
 }
+if ($faults) { throw "Wrong masks, nothing was rendered:`n$($faults -join "`n")" }
 $unknown = @($SkipMask | Where-Object { $maskNames -notcontains $_ }); if ($unknown) { throw "No mask has this name in the chosen photos: $($unknown -join ', ')" }
 $n6 = { param($q) ([double]$q).ToString('0.######', $Inv) }
 
@@ -222,8 +234,9 @@ try {
 }
 
 $app = Connect-Photoshop $Photoshop
-"Photoshop $($app.Version), $($files.Count) photos"
+"Photoshop $($app.Version), $($files.Count) photos$summary"
 $failed = @()
+try {
 foreach ($f in $files) {
   try {
     $values = [ordered]@{ Version = '15.4'; ProcessVersion = '15.4'; WhiteBalance = 'As Shot'; HasSettings = 'True'; AlreadyApplied = 'False' }
@@ -286,4 +299,5 @@ foreach ($f in $files) {
     "$($f.BaseName): $r$script:levelNote"
   } catch { $failed += $f.BaseName; "$($f.BaseName): FAILED. $($_.Exception.Message)" }
 }
+} finally { Unlock-Photoshop }
 if ($failed) { throw "$($failed.Count) of $($files.Count) photos failed: $($failed -join ', ')" }

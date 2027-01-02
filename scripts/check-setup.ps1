@@ -8,6 +8,6 @@ $temp = Get-PSDrive ([IO.Path]::GetTempPath().Substring(0, 1))
 "Free space for temporary files: $([Math]::Round($temp.Free / 1GB)) GB$(if ($temp.Free -lt 10GB) { '  WARNING: 10 GB or more is recommended' })"
 if ($Photos) {
   $f = @(Get-SourcePhoto $Photos)
-  "Photos: $($f.Count) ($((($f | Group-Object { $_.Extension.ToLower() }) | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', ')). A full render takes about $([Math]::Ceiling($f.Count * 10 / 60)) min."
+  "Photos: $($f.Count) ($((($f | Group-Object { $_.Extension.ToLower() }) | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', ')). A full render takes up to about $([Math]::Ceiling($f.Count * 10 / 60)) min."
 }
 if ($References) { "References: $(@(Get-Picture $References).Count) pictures" }

@@ -30,6 +30,19 @@
 
 - `lutStrength` (0 to 1, default 1) blends the LUT like the opacity of a layer. In `base` it counts for every photo, in a photo only for that one. Use it when the LUT is right for the set but too strong for one photo, instead of building a new LUT.
 
+## Changing many photos
+
+Write the changes as a table and run `edit-settings.ps1`. It checks every row first and writes all or nothing:
+
+```
+Photo,Mask,Setting,Action,Value
+base,,Shadows2012,add,-5
+IMG_0001,,Exposure2012,add,0.2
+IMG_0001,Face,amount,set,0.6
+```
+
+A reviewer can answer in the same columns. Crops, levels and new masks are still written in the JSON.
+
 ## Masks
 
 | Field | Meaning |

@@ -13,9 +13,11 @@ Ask in two short rounds. Skip what is already known, and put your recommended ch
    - Mixed, decide for each photo (default)
 4. **What direction do you want?** Offer: match the references closely, take only their mood (default), or natural correction. Then one open question: *What do you like most in these references, and is there anything you do not want?* Without references, ask: *Is there a photo in this folder that already looks the way you like, and one that bothers you?*
 
+   If some photos were already edited by the user, ask which, and whether their look should stay (default: yes).
+
 ## Round 2: how we work
 
-5. **Which one or two photos should we start with?** Or "you choose" (default). Show the contact sheet first if that helps.
+5. **Which photos should we start with?** One or two, or 4 to 6 for a large or mixed set. Or "you choose" (default). Show the contact sheet first if that helps.
 6. **What may I change?** All on by default: color and light, skin tone, straightening, cropping. For cropping: keep the original format (default) or a fixed one, such as 4:5 or 16:9.
 7. **How thorough should the review be?**
    - Balanced (default): independent review of the look, the pilot and the finished set

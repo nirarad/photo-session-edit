@@ -22,7 +22,23 @@ function Get-PhotoshopInstall {
   @($found | Sort-Object @{ e = 'Beta' }, @{ e = 'Version'; Descending = $true })
 }
 
+function Lock-Photoshop([double]$WaitMinutes = 30) {
+  # Two sessions that use Photoshop at once disturb each other: one changes the active document of the other. So each script takes its turn.
+  if (-not $global:PhotoSessionLock) { $global:PhotoSessionLock = New-Object Threading.Mutex $false, 'Local\photo-session-edit-photoshop' }
+  $wait = { param([int]$ms) try { $global:PhotoSessionLock.WaitOne($ms) } catch [Threading.AbandonedMutexException] { $true } }   # the other session ended without giving it back
+  if (& $wait 0) { return }
+  Write-Warning "Another session is using Photoshop. Waiting for up to $WaitMinutes minutes."
+  if (-not (& $wait ([int]($WaitMinutes * 60000)))) { throw "Another session is still using Photoshop after $WaitMinutes minutes. Try again later, or ask the user." }
+}
+function Unlock-Photoshop { try { $global:PhotoSessionLock.ReleaseMutex() } catch { } }
+
 function Connect-Photoshop([string]$Name) {
+  # Takes the lock. Every script that connects gives it back with Unlock-Photoshop in "finally".
+  Lock-Photoshop
+  try { Open-Photoshop $Name } catch { Unlock-Photoshop; throw }
+}
+
+function Open-Photoshop([string]$Name) {
   # Connects to the version whose name contains $Name, else to one that is already open, else to the newest. Starts it if needed and never closes it.
   $all = Get-PhotoshopInstall
   if (-not $all) { throw 'Photoshop was not found on this computer.' }
